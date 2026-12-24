@@ -7,6 +7,7 @@ pub mod fetch;
 pub mod input;
 pub mod parse;
 pub mod render;
+pub mod reset;
 pub mod schedule;
 pub mod screen;
 pub mod state;

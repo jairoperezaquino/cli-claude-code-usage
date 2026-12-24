@@ -5,6 +5,7 @@ use jiff::{Timestamp, ZonedDateTime, tz::TimeZone};
 use crate::clock::{self, MONTHS};
 use crate::input::Button;
 use crate::parse::{Credits, Limit};
+use crate::reset::Asker;
 use crate::schedule::REFRESH;
 use crate::state::State;
 use crate::wrap::wrap;
@@ -210,15 +211,17 @@ pub fn render(s: &State, now: &ZonedDateTime, cols: usize) -> Vec<String> {
         String::new(),
     ];
     let mut block = |line: String| out.extend([line, String::new()]);
-    if s.reset_asking {
-        let hint =
-            if s.reset_by_agent { "asked by an agent · click Yes, or press n" } else { "or press y / n" };
+    if let Some(asker) = s.reset.asked_by {
+        let hint = match asker {
+            Asker::User => "or press y / n",
+            Asker::Agent => "asked by an agent · click Yes, or press n",
+        };
         block(format!(
             "{YELLOW}{BOLD}{ASK}{RESET}{YELLOW_BG}{BLACK}{BOLD}{YES}{RESET}  \
              {TRACK_BG}{WHITE}{BOLD}{NO}{RESET}   {DIM}{hint}{RESET}"
         ));
     }
-    if let Some(e) = &s.reset_err {
+    if let Some(e) = &s.reset.error {
         block(format!("  {RED}couldn't open /limit-reset:{RESET} {DIM}{e}{RESET}"));
     }
     if let Some(e) = &s.claude_err {

@@ -6,8 +6,9 @@ use std::time::Instant;
 
 use cmux_usage::binary::Binary;
 use cmux_usage::input::Input;
+use cmux_usage::reset::{Action, Asker};
 use cmux_usage::screen::Screen;
-use cmux_usage::state::{Action, Event, State};
+use cmux_usage::state::{Event, State};
 use cmux_usage::{fetch, parse, render, term};
 use jiff::ZonedDateTime;
 
@@ -73,7 +74,7 @@ impl App {
     }
 
     fn on_input(&mut self, bytes: &[u8]) {
-        let asking = self.state.reset_asking;
+        let asking = self.state.reset.asked_by.is_some();
         let input = Input::parse(bytes, |row, col| {
             let (line, col) = self.screen.locate(row, col)?;
             render::button_at(line, col, asking)
@@ -117,7 +118,7 @@ fn run() -> std::io::Result<ExitCode> {
             match signal {
                 libc::SIGWINCH => app.screen.invalidate(),
                 term::ASK_RESET => {
-                    if app.state.ask_for_agent() {
+                    if app.state.reset.ask(Asker::Agent) {
                         term::write(term::NOTIFY_ASK)?;
                     }
                 }

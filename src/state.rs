@@ -1,10 +1,11 @@
-//! What the dashboard shows, how news changes it, and the reset question.
+//! What the dashboard shows, and how events and input change it.
 
 use jiff::{Timestamp, ZonedDateTime, civil::DateTime};
 use serde_json::{Value, json};
 
 use crate::input::{Button, Input};
 use crate::parse::{self, ClaudeState, Credits, Limit, Offer, Section, Usage};
+use crate::reset::{Action, Reset};
 use crate::schedule::{Schedule, after, newer};
 
 #[derive(Debug)]
@@ -17,12 +18,6 @@ pub enum Event {
     ResetOpened(Result<(), String>),
 }
 
-#[derive(Debug, PartialEq)]
-pub enum Action {
-    None,
-    OpenReset,
-}
-
 #[derive(Default)]
 pub struct State {
     pub limits: Vec<Limit>,
@@ -33,10 +28,7 @@ pub struct State {
     pub credits_err: Option<String>,
     pub credits_at: Option<Timestamp>,
     pub claude_err: Option<String>,
-    pub reset_asking: bool,
-    /// The question was opened by `cmux-usage ask-reset`, not by someone at the keyboard.
-    pub reset_by_agent: bool,
-    pub reset_err: Option<String>,
+    pub reset: Reset,
     pub schedule: Schedule,
 }
 
@@ -64,7 +56,7 @@ impl State {
                 self.schedule.claude_failed(at);
             }
             Event::JobDone => self.schedule.job_done(),
-            Event::ResetOpened(result) => self.reset_err = result.err(),
+            Event::ResetOpened(result) => self.reset.error = result.err(),
         }
     }
 
@@ -103,35 +95,11 @@ impl State {
         }
     }
 
-    /// Opens the question for an agent. True if it wasn't showing already.
-    pub fn ask_for_agent(&mut self) -> bool {
-        if self.reset_asking {
-            return false;
-        }
-        (self.reset_asking, self.reset_by_agent, self.reset_err) = (true, true, None);
-        true
-    }
-
     pub fn on_input(&mut self, input: &Input) -> Action {
         if input.clicked(Button::Refresh) || matches!(input.key, Some('r' | 'R')) {
             self.schedule.refresh();
         }
-        if !self.reset_asking {
-            if input.clicked(Button::Reset) {
-                (self.reset_asking, self.reset_by_agent, self.reset_err) = (true, false, None);
-            }
-            return Action::None;
-        }
-        // only an explicit yes goes further, and a no in the same input wins
-        let no = input.clicked(Button::No) || matches!(input.key, Some('n' | 'N' | '\x1b'));
-        // an agent can type into the tab with `cmux send` but can't click, so its own question
-        // takes a click
-        let key_yes = !self.reset_by_agent && matches!(input.key, Some('y' | 'Y'));
-        let yes = !no && (input.clicked(Button::Yes) || key_yes);
-        if yes || no {
-            self.reset_asking = false;
-        }
-        if yes { Action::OpenReset } else { Action::None }
+        self.reset.on_input(input)
     }
 
     // ---- ~/.cache/cmux-usage/credits.json, shared with the Python version ----

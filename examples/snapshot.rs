@@ -1,7 +1,7 @@
 //! Reads scenarios as JSON on stdin and prints what the app would write for each, as a JSON
 //! array of strings. Used by tools/compare.py.
 
-use cmux_usage::{parse, render, screen::Screen, state::State};
+use cmux_usage::{parse, render, reset::Asker, screen::Screen, state::State};
 use jiff::{Timestamp, tz::TimeZone};
 use serde_json::Value;
 
@@ -26,8 +26,8 @@ fn main() {
                 parse::claude_state(s["claude"].as_str().unwrap(), &start).unwrap().offers.unwrap();
             state.limits_at = time(&s["fetched_at"]);
             state.claude_err = text(&s["err"]);
-            state.reset_err = text(&s["reset_err"]);
-            state.reset_asking = s["asking"] == true;
+            state.reset.error = text(&s["reset_err"]);
+            state.reset.asked_by = (s["asking"] == true).then_some(Asker::User);
             if s["busy"] == true {
                 state.schedule.next_job(None, times[0]).expect("due at the start");
             }

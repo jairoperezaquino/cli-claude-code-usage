@@ -6,9 +6,10 @@ use std::time::{Duration, Instant};
 use cmux_usage::binary::Binary;
 use cmux_usage::input::{self, Input};
 use cmux_usage::parse::{self, Credits, Offer, Usage};
+use cmux_usage::reset::{Action, Asker};
 use cmux_usage::schedule::{Job, Schedule};
 use cmux_usage::screen::Screen;
-use cmux_usage::state::{Action, Event, State};
+use cmux_usage::state::{Event, State};
 use cmux_usage::{clock, render, wrap::wrap};
 use jiff::{SignedDuration, Timestamp, ZonedDateTime};
 
@@ -270,7 +271,7 @@ impl Ui {
     fn send(&mut self, bytes: &str) -> Action {
         let lines = render::render(&self.state, &noon(), self.cols);
         self.screen.update(lines, self.cols, 40);
-        let asking = self.state.reset_asking;
+        let asking = self.state.reset.asked_by.is_some();
         let input = Input::parse(bytes.as_bytes(), |r, c| {
             let (line, col) = self.screen.locate(r, c)?;
             render::button_at(line, col, asking)
@@ -303,16 +304,16 @@ fn click_positions() {
         let (row, col) = ui.find(" ⟲ Use a reset ");
         for miss in [(row, col - 1), (row, col + 15), (row + 1, col), (row - 1, col)] {
             ui.click(miss);
-            assert!(!ui.state.reset_asking, "{cols} {miss:?}");
+            assert!(!ui.state.reset.asked_by.is_some(), "{cols} {miss:?}");
         }
         for hit in [col, col + 14] {
             ui.click((row, hit));
-            assert!(ui.state.reset_asking);
+            assert!(ui.state.reset.asked_by.is_some());
             let no = ui.find(" No, keep it ");
             assert_eq!(ui.click((no.0, no.1 - 1)), Action::None);
-            assert!(ui.state.reset_asking, "the gap between the buttons is neither");
+            assert!(ui.state.reset.asked_by.is_some(), "the gap between the buttons is neither");
             assert_eq!(ui.click(no), Action::None);
-            assert!(!ui.state.reset_asking);
+            assert!(!ui.state.reset.asked_by.is_some());
         }
     }
 }
@@ -330,7 +331,7 @@ fn other_mouse_events_are_ignored() {
         "\x1b[<0;".into(),
     ] {
         ui.send(&event);
-        assert!(!ui.state.reset_asking, "{event:?}");
+        assert!(!ui.state.reset.asked_by.is_some(), "{event:?}");
     }
 }
 
@@ -354,7 +355,7 @@ fn reset_question_flow() {
     // y does nothing unless the question is showing
     for key in ["y", "Y", "n", "\x1b"] {
         assert_eq!(ui.send(key), Action::None);
-        assert!(!ui.state.reset_asking);
+        assert!(!ui.state.reset.asked_by.is_some());
     }
     // opening never answers, even with the answer in the same input
     let yes_spot = {
@@ -365,21 +366,21 @@ fn reset_question_flow() {
     };
     let both = format!("\x1b[<0;{};{}M\x1b[<0;{};{}M", button.1, button.0, yes_spot.1, yes_spot.0);
     assert_eq!(ui.send(&both), Action::None);
-    assert!(ui.state.reset_asking);
+    assert!(ui.state.reset.asked_by.is_some());
     // things that are not an answer leave it open
     for keys in ["yes", "yy", "x", "\r", "\x1b[A", "yn"] {
         assert_eq!(ui.send(keys), Action::None);
-        assert!(ui.state.reset_asking, "{keys:?}");
+        assert!(ui.state.reset.asked_by.is_some(), "{keys:?}");
     }
     for no in ["n", "N", "\x1b"] {
         assert_eq!(ui.send(no), Action::None);
-        assert!(!ui.state.reset_asking);
+        assert!(!ui.state.reset.asked_by.is_some());
         ui.click(button);
     }
     // a no in the same input as a yes wins
     let (yes, no) = (ui.find(" Yes, use it "), ui.find(" No, keep it "));
     assert_eq!(ui.send(&format!("\x1b[<0;{};{}M\x1b[<0;{};{}M", yes.1, yes.0, no.1, no.0)), Action::None);
-    assert!(!ui.state.reset_asking);
+    assert!(!ui.state.reset.asked_by.is_some());
     // yes, by key and by click, exactly once
     for key in [Some("y"), Some("Y"), None] {
         ui.click(button);
@@ -388,14 +389,14 @@ fn reset_question_flow() {
             None => ui.click(yes),
         };
         assert_eq!(action, Action::OpenReset);
-        assert!(!ui.state.reset_asking);
+        assert!(!ui.state.reset.asked_by.is_some());
         assert_eq!(ui.send("y"), Action::None);
     }
     // a failure to open is shown, and cleared by asking again
     ui.state.apply(Event::ResetOpened(Err("no socket".into())), &noon());
     ui.find("couldn't open /limit-reset: no socket");
     ui.click(button);
-    assert_eq!(ui.state.reset_err, None);
+    assert_eq!(ui.state.reset.error, None);
 }
 
 // ---- refresh schedule ----
@@ -643,21 +644,21 @@ fn only_changed_lines_are_written() {
 #[test]
 fn a_question_from_an_agent_takes_a_click() {
     let mut ui = Ui::new(160);
-    assert!(ui.state.ask_for_agent());
-    assert!(!ui.state.ask_for_agent(), "already showing");
+    assert!(ui.state.reset.ask(Asker::Agent));
+    assert!(!ui.state.reset.ask(Asker::Agent), "already showing");
     let yes = ui.find(" Yes, use it ");
     ui.find("asked by an agent");
     for key in ["y", "Y", "\r"] {
         assert_eq!(ui.send(key), Action::None);
-        assert!(ui.state.reset_asking);
+        assert!(ui.state.reset.asked_by.is_some());
     }
     ui.send("n");
-    assert!(!ui.state.reset_asking);
-    ui.state.ask_for_agent();
+    assert!(!ui.state.reset.asked_by.is_some());
+    ui.state.reset.ask(Asker::Agent);
     assert_eq!(ui.click(yes), Action::OpenReset);
     // the next one, opened by hand, takes the key again
     let button = ui.find(" ⟲ Use a reset ");
     ui.click(button);
-    assert!(!ui.state.ask_for_agent(), "an agent can't take over an open question");
+    assert!(!ui.state.reset.ask(Asker::Agent), "an agent can't take over an open question");
     assert_eq!(ui.send("y"), Action::OpenReset);
 }
