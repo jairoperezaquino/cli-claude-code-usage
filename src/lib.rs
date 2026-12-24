@@ -1,5 +1,7 @@
-//! Claude usage dashboard. `fetch` and `term` do the I/O; everything else is pure and tested
-//! without a terminal.
+//! Claude usage dashboard. `fetch`, `binary` and `term` do the I/O, with `sys` below them; everything
+//! else is pure and tested without a terminal.
+
+#![deny(unsafe_code)]
 
 pub mod binary;
 pub mod clock;
@@ -12,5 +14,7 @@ pub mod schedule;
 pub mod screen;
 pub mod state;
 pub mod style;
+#[allow(unsafe_code)]
+mod sys;
 pub mod term;
 pub mod wrap;
