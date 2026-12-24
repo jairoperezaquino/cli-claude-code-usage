@@ -5,25 +5,16 @@ use std::thread;
 use std::time::Instant;
 
 use cmux_usage::binary::Binary;
-use cmux_usage::fetch::{Stamp, stamp};
 use cmux_usage::input::Input;
 use cmux_usage::screen::Screen;
 use cmux_usage::state::{Action, Event, State};
 use cmux_usage::{fetch, parse, render, term};
 use jiff::ZonedDateTime;
 
-/// Claude Code rewrites its state file constantly while in use, but renews the usage copy in it at
-/// most about once a minute.
-const FILE_INTERVAL: i64 = 60;
-/// Offers start and end by the clock, so reread now and then even if the file didn't change.
-const FILE_MAX_AGE: i64 = 600;
-
 struct App {
     state: State,
     screen: Screen,
     events: (Sender<Event>, Receiver<Event>),
-    file_stamp: Option<Stamp>,
-    file_read_at: i64,
 }
 
 impl App {
@@ -37,18 +28,11 @@ impl App {
         });
     }
 
-    fn read_claude_state(&mut self, now: &ZonedDateTime, force: bool) {
-        let at = now.timestamp().as_second();
-        let age = (at - self.file_read_at).abs();
-        if !force && age < FILE_INTERVAL {
-            return;
-        }
+    fn read_claude_state(&mut self, now: &ZonedDateTime) {
         let path = fetch::claude_state_path();
-        let stamp = stamp(&path);
-        if !force && age < FILE_MAX_AGE && stamp == self.file_stamp {
+        if !self.state.schedule.file_due(now.timestamp(), || fetch::stamp(&path)) {
             return;
         }
-        (self.file_read_at, self.file_stamp) = (at, stamp);
         // unreadable or mid-write: keep what we have
         let text = fs::read_to_string(path).unwrap_or_default();
         if let Some(file) = parse::claude_state(&text, now) {
@@ -75,13 +59,9 @@ impl App {
     fn take_events(&mut self, now: &ZonedDateTime) {
         while let Ok(event) = self.events.1.try_recv() {
             let from_api = matches!(event, Event::Api(_));
-            let from_claude = matches!(event, Event::Claude(_));
             self.state.apply(event, now);
             if from_api {
                 let _ = fetch::save_credits(&self.state.saved_credits(now));
-            }
-            if from_claude {
-                self.read_claude_state(now, true); // the call also renews Claude Code's cache
             }
         }
     }
@@ -108,13 +88,7 @@ fn run() -> std::io::Result<ExitCode> {
     let mut binary = Binary::new(std::env::current_exe().unwrap_or_default());
     let pipe = term::listen()?;
     let _guard = term::Guard::new()?;
-    let mut app = App {
-        state: State::default(),
-        screen: Screen::default(),
-        events: channel(),
-        file_stamp: None,
-        file_read_at: 0,
-    };
+    let mut app = App { state: State::default(), screen: Screen::default(), events: channel() };
     if let Some(saved) = fetch::load_credits() {
         app.state.load_credits(&saved, &ZonedDateTime::now());
     }
@@ -129,7 +103,7 @@ fn run() -> std::io::Result<ExitCode> {
         }
         let now = ZonedDateTime::now();
         app.take_events(&now);
-        app.read_claude_state(&now, false);
+        app.read_claude_state(&now);
         app.start_due_fetches(&now);
         app.draw(&now)?;
 

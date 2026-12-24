@@ -4,11 +4,18 @@
 
 use jiff::{SignedDuration, Timestamp};
 
+use crate::fetch::Stamp;
+
 /// Seconds between calls to the usage API. It rate-limits (429) when polled every 2 min.
 pub const REFRESH: i64 = 600;
 /// `claude -p /usage` costs about a second of CPU, and only the slow-moving lists need it.
 const LISTS_REFRESH: i64 = 3600;
 const MAX_BACKOFF: i64 = 3600;
+/// Claude Code rewrites `~/.claude.json` constantly while in use, but renews the usage copy in it at
+/// most about once a minute.
+const FILE_INTERVAL: i64 = 60;
+/// Offers start and end by the clock, so reread now and then even if the file didn't change.
+const FILE_MAX_AGE: i64 = 600;
 
 /// What to fetch now, in one go.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -28,6 +35,9 @@ pub struct Schedule {
     usage_at: Option<Timestamp>,
     claude_next: Timestamp,
     claude_tried: Option<Timestamp>,
+    /// None when `~/.claude.json` should be read at once.
+    file_read_at: Option<Timestamp>,
+    file_stamp: Option<Stamp>,
 }
 
 impl Default for Schedule {
@@ -41,6 +51,8 @@ impl Default for Schedule {
             usage_at: None,
             claude_next: Timestamp::UNIX_EPOCH,
             claude_tried: None,
+            file_read_at: None,
+            file_stamp: None,
         }
     }
 }
@@ -101,10 +113,26 @@ impl Schedule {
 
     pub fn claude_worked(&mut self, now: Timestamp) {
         self.claude_next = after(now, LISTS_REFRESH);
+        self.file_read_at = None; // the call also renews Claude Code's cache
     }
 
     pub fn claude_failed(&mut self, now: Timestamp) {
         self.claude_next = after(now, REFRESH);
+        self.file_read_at = None;
+    }
+
+    /// Whether to read `~/.claude.json` now. `stamp` looks at the file, which is not needed on most calls.
+    pub fn file_due(&mut self, now: Timestamp, stamp: impl FnOnce() -> Option<Stamp>) -> bool {
+        let age = self.file_read_at.map_or(i64::MAX, |at| (now.as_second() - at.as_second()).abs());
+        if age < FILE_INTERVAL {
+            return false;
+        }
+        let stamp = stamp();
+        if age < FILE_MAX_AGE && stamp == self.file_stamp {
+            return false;
+        }
+        (self.file_read_at, self.file_stamp) = (Some(now), stamp);
+        true
     }
 
     /// When the API is next due, and how long to wait after a failure then. Kept across restarts,

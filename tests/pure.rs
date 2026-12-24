@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use cmux_usage::binary::Binary;
 use cmux_usage::input::{self, Input};
 use cmux_usage::parse::{self, Credits, Offer, Usage};
-use cmux_usage::schedule::Job;
+use cmux_usage::schedule::{Job, Schedule};
 use cmux_usage::screen::Screen;
 use cmux_usage::state::{Action, Event, State};
 use cmux_usage::{clock, render, wrap::wrap};
@@ -468,6 +468,40 @@ fn useless_answers_do_not_cause_a_busy_loop() {
         }
         assert!(calls <= 6, "{calls}");
     }
+}
+
+#[test]
+fn claude_file_is_read_when_it_changes_at_most_once_a_minute() {
+    let (mut s, start) = (Schedule::default(), noon());
+    // the file changes at 30 s and every second from 1000 s to 1200 s
+    let version = |sec: i64| Some((if sec < 30 { 0 } else { sec.clamp(999, 1200) }, 0, 1));
+    let mut looks = 0;
+    let mut reads = vec![];
+    for sec in 0..2500 {
+        let look = || {
+            looks += 1;
+            version(sec)
+        };
+        if s.file_due(later(&start, sec).timestamp(), look) {
+            reads.push(sec);
+        }
+    }
+    // and after ten minutes without a change, as offers come and go by the clock
+    assert_eq!(reads, [0, 60, 660, 1000, 1060, 1120, 1180, 1240, 1840, 2440]);
+    assert!(looks < 2000, "it isn't looked at in the first minute after a read: {looks}");
+}
+
+#[test]
+fn claude_file_is_read_right_after_a_claude_call() {
+    let (mut s, now) = (Schedule::default(), noon().timestamp());
+    let due = |s: &mut Schedule| s.file_due(now, || Some((1, 0, 1)));
+    assert!(due(&mut s) && !due(&mut s));
+    s.claude_worked(now);
+    assert!(due(&mut s) && !due(&mut s));
+    s.claude_failed(now);
+    assert!(due(&mut s) && !due(&mut s));
+    // the clock was set back an hour
+    assert!(s.file_due(later(&noon(), -3600).timestamp(), || None));
 }
 
 #[test]
