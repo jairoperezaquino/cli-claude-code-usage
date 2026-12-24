@@ -79,7 +79,7 @@ impl App {
     fn on_input(&mut self, bytes: &[u8]) {
         let input = Input::parse(bytes, |row, col| self.screen.button_at(row, col));
         if self.state.on_input(&input) == Action::OpenReset {
-            self.spawn(|send| send(Event::ResetOpened(fetch::open_reset_tab())));
+            self.spawn(|send| send(Event::ResetOpened(fetch::open_usage_page())));
         }
     }
 }

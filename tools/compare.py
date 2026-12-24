@@ -17,7 +17,7 @@ FIX, SNAPSHOT = ROOT / "tests/fixtures", ROOT / "target/release/examples/snapsho
 spec = importlib.util.spec_from_file_location("usage", ROOT / "tools/reference/usage.py")
 usage = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(usage)
-usage.REFRESH = 600  # the one intended difference: the header names the new interval
+usage.REFRESH = 600  # an intended difference: the header names the new interval
 
 
 def python_frame(s):
@@ -38,7 +38,8 @@ def python_frame(s):
                        fetched_at=s["fetched_at"] and real_datetime.fromtimestamp(s["fetched_at"] / 1e6))
     tmp.unlink()
     with contextlib.redirect_stdout(io.StringIO()) as out: usage.render()
-    return out.getvalue()
+    # the other intended difference: Yes opens the usage page, not a tab with /limit-reset
+    return out.getvalue().replace("couldn't open /limit-reset:", "couldn't open the usage page:")
 
 
 def us(text): return int(real_datetime.fromisoformat(text + "-03:00").timestamp() * 1e6)

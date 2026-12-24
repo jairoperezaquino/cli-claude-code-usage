@@ -14,8 +14,8 @@ use crate::parse::{self, Usage};
 use crate::sys;
 
 const USAGE_URL: &str = "https://api.anthropic.com/api/oauth/usage";
-/// Claude Code's own command. It is only ever opened in a new tab, after an explicit yes.
-const RESET_COMMAND: &str = "claude /limit-reset";
+/// Not Claude Code's own `/limit-reset`: it doesn't have that command for every account.
+const USAGE_PAGE: &str = "https://claude.ai/settings/usage";
 
 pub fn home() -> PathBuf {
     std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default()
@@ -162,15 +162,10 @@ pub fn api_usage(zone: &TimeZone) -> Result<Usage, String> {
     }
 }
 
-/// Opens a tab where Claude Code itself asks about the reset. Nothing here spends one.
-pub fn open_reset_tab() -> Result<(), String> {
-    let mut cmd = Command::new(program("cmux"));
-    // claude asks whether to trust the home folder every time, so prefer ~/scratch if there is one
-    let scratch = home().join("scratch");
-    let dir = if scratch.is_dir() { scratch } else { home() };
-    cmd.args(["new-surface", "--working-directory"]).arg(dir);
-    cmd.args(["--command", RESET_COMMAND, "--focus", "true"]);
-    let out = run(&mut cmd, None, Duration::from_secs(15))?;
+/// Opens the page where a reset can be used, in the default browser. Nothing here uses one.
+pub fn open_usage_page() -> Result<(), String> {
+    let mut cmd = Command::new(program("/usr/bin/open"));
+    let out = run(cmd.arg(USAGE_PAGE), None, Duration::from_secs(15))?;
     if out.ok { Ok(()) } else { Err(out.message()) }
 }
 

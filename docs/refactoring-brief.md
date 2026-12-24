@@ -37,7 +37,7 @@ These are leads from the author, not conclusions. Check each one, drop those tha
 - **Screen output:** layout, colours, bars, pace figures, countdowns, and how it adapts to narrow tabs.
 - **Refresh schedule:** the API every 10 min, backing off 10, 20, 40, then 60 min; `claude -p /usage` hourly, on
   refresh, and every 10 min while the API is failing; `~/.claude.json` at most once a minute.
-- **Reset question:** only an explicit Yes goes on, and only to open Claude Code's own command in a new tab. For
+- **Reset question:** only an explicit Yes goes on, and only to open claude.ai's usage page. For
   a question opened by `ask-reset`, `y` is ignored and Yes takes a click.
 - **Failures:** the last good data stays on screen, and missing or malformed JSON never crashes the app.
 - **Terminal:** restored on Ctrl-C, SIGTERM, a closed tab and a panic.
