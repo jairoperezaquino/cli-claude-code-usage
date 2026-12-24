@@ -1,8 +1,8 @@
 use std::fs;
-use std::os::unix::process::CommandExt;
-use std::process::{Command, ExitCode};
+use std::process::ExitCode;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread;
+use std::time::Instant;
 
 use cmux_usage::binary::Binary;
 use cmux_usage::fetch::{Stamp, stamp};
@@ -120,11 +120,10 @@ fn run() -> std::io::Result<ExitCode> {
     }
 
     loop {
-        if binary.replaced() {
+        if binary.replaced(Instant::now()) {
             term::restore();
-            // returns only if the new binary can't start: carry on with this one
-            let _ = Command::new(&binary.path).exec();
-            binary.started = binary.seen;
+            binary.restart();
+            // still here: the new one can't start, so carry on with this one
             term::enter()?;
             app.screen.invalidate();
         }

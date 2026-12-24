@@ -1,5 +1,9 @@
 //! Everything that needs neither a terminal nor the network.
 
+use std::fs;
+use std::time::{Duration, Instant};
+
+use cmux_usage::binary::Binary;
 use cmux_usage::input::{self, Input};
 use cmux_usage::parse::{self, Credits, Offer, Usage};
 use cmux_usage::screen::Screen;
@@ -558,6 +562,30 @@ fn credits_file_round_trip() {
         assert_eq!(s.load_credits(bad, &noon()), None);
         assert_eq!((s.credits, s.api_next), (None, Timestamp::UNIX_EPOCH));
     }
+}
+
+// ---- replaced binary ----
+
+#[test]
+fn a_new_binary_is_started_once_it_has_settled() {
+    let path = std::env::temp_dir().join(format!("cmux-usage-test-{}-binary", std::process::id()));
+    fs::write(&path, "old").unwrap();
+    let (mut binary, start) = (Binary::new(path.clone()), Instant::now());
+    let mut replaced = |ms| binary.replaced(start + Duration::from_millis(ms));
+    assert!(!replaced(0) && !replaced(5000), "nothing new");
+    let install = |text| {
+        // a new file each time, as a second write could fall within the clock's resolution
+        fs::write(path.with_extension("new"), text).unwrap();
+        fs::rename(path.with_extension("new"), &path).unwrap();
+    };
+    install("half a cop");
+    // keys and clicks wake the app many times a second
+    assert!((5000..5800).step_by(10).all(|ms| !replaced(ms)), "too early");
+    install("a whole copy");
+    assert!(!replaced(5900) && !replaced(6700), "changed again, so wait again");
+    assert!(replaced(6900));
+    fs::remove_file(&path).unwrap();
+    assert!(!replaced(7000) && !replaced(9000), "gone");
 }
 
 // ---- drawing ----
