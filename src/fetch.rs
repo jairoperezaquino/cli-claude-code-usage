@@ -2,14 +2,16 @@
 
 use std::fs;
 use std::io::{self, Read, Write};
-use std::os::fd::{AsRawFd, RawFd};
-use std::path::PathBuf;
+use std::os::fd::AsRawFd;
+use std::os::unix::fs::MetadataExt;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
 use jiff::tz::TimeZone;
 
 use crate::parse::{self, Usage};
+use crate::sys;
 
 const USAGE_URL: &str = "https://api.anthropic.com/api/oauth/usage";
 /// Claude Code's own command. It is only ever opened in a new tab, after an explicit yes.
@@ -55,34 +57,31 @@ impl Output {
 fn read_both(child: &mut Child, deadline: Instant) -> io::Result<[Vec<u8>; 2]> {
     let (mut stdout, mut stderr) = (child.stdout.take(), child.stderr.take());
     let mut data = [Vec::new(), Vec::new()];
-    let mut buf = [0u8; 8192];
     loop {
-        let fd =
-            |raw: Option<RawFd>| libc::pollfd { fd: raw.unwrap_or(-1), events: libc::POLLIN, revents: 0 };
-        let mut fds =
-            [fd(stdout.as_ref().map(|s| s.as_raw_fd())), fd(stderr.as_ref().map(|s| s.as_raw_fd()))];
-        if fds.iter().all(|f| f.fd < 0) {
+        let fds = [stdout.as_ref().map(|s| s.as_raw_fd()), stderr.as_ref().map(|s| s.as_raw_fd())];
+        if fds == [None, None] {
             return Ok(data);
         }
         let left = deadline.saturating_duration_since(Instant::now());
         if left.is_zero() {
             return Err(io::ErrorKind::TimedOut.into());
         }
-        // SAFETY: `fds` is a valid array of two pollfd for the duration of the call.
-        unsafe { libc::poll(fds.as_mut_ptr(), 2, left.as_millis() as i32 + 1) };
-        if fds[0].revents != 0 {
-            match stdout.as_mut().map_or(Ok(0), |s| s.read(&mut buf))? {
-                0 => stdout = None,
-                n => data[0].extend_from_slice(&buf[..n]),
-            }
+        let [out, err] = sys::wait_readable(fds.map(|fd| fd.unwrap_or(-1)), left.as_millis() as i32 + 1);
+        if out && read_some(&mut stdout, &mut data[0])? == 0 {
+            stdout = None;
         }
-        if fds[1].revents != 0 {
-            match stderr.as_mut().map_or(Ok(0), |s| s.read(&mut buf))? {
-                0 => stderr = None,
-                n => data[1].extend_from_slice(&buf[..n]),
-            }
+        if err && read_some(&mut stderr, &mut data[1])? == 0 {
+            stderr = None;
         }
     }
+}
+
+/// Reads what is there. 0 bytes at the end.
+fn read_some(from: &mut Option<impl Read>, into: &mut Vec<u8>) -> io::Result<usize> {
+    let mut buf = [0u8; 8192];
+    let n = from.as_mut().map_or(Ok(0), |s| s.read(&mut buf))?;
+    into.extend_from_slice(&buf[..n]);
+    Ok(n)
 }
 
 /// Runs a program to completion, or kills it after `timeout`.
@@ -181,9 +180,16 @@ pub fn ask_running_dashboard() -> Result<(), String> {
     let found = run(cmd.args(["-x", "cmux-usage"]), None, Duration::from_secs(5))?.stdout;
     let me = std::process::id() as i32;
     let pids = found.lines().filter_map(|l| l.trim().parse::<i32>().ok()).filter(|p| *p > 1 && *p != me);
-    // SAFETY: kill takes plain integers.
-    let asked = pids.filter(|p| unsafe { libc::kill(*p, crate::term::ASK_RESET) } == 0).count();
+    let asked = pids.filter(|p| sys::send_signal(*p, crate::term::ASK_RESET)).count();
     if asked == 0 { Err("the dashboard is not running".to_string()) } else { Ok(()) }
+}
+
+/// Changes whenever a file is written or replaced: modification time and inode.
+pub type Stamp = (i64, i64, u64);
+
+pub fn stamp(path: &Path) -> Option<Stamp> {
+    let m = fs::metadata(path).ok()?;
+    Some((m.mtime(), m.mtime_nsec(), m.ino()))
 }
 
 pub fn load_credits() -> Option<String> {

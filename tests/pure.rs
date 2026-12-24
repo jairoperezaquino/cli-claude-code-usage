@@ -1,9 +1,15 @@
 //! Everything that needs neither a terminal nor the network.
 
-use cmux_usage::input::Input;
+use std::fs;
+use std::time::{Duration, Instant};
+
+use cmux_usage::binary::Binary;
+use cmux_usage::input::{self, Input};
 use cmux_usage::parse::{self, Credits, Offer, Usage};
+use cmux_usage::reset::{Action, Asker};
+use cmux_usage::schedule::{Job, Schedule};
 use cmux_usage::screen::Screen;
-use cmux_usage::state::{Action, Event, Job, State};
+use cmux_usage::state::{Event, State};
 use cmux_usage::{clock, render, wrap::wrap};
 use jiff::{SignedDuration, Timestamp, ZonedDateTime};
 
@@ -262,21 +268,24 @@ impl Ui {
     fn new(cols: usize) -> Ui {
         Ui { state: State::default(), screen: Screen::default(), cols }
     }
-    fn send(&mut self, bytes: &str) -> Action {
+    fn draw(&mut self) {
         let lines = render::render(&self.state, &noon(), self.cols);
         self.screen.update(lines, self.cols, 40);
-        let asking = self.state.reset_asking;
-        let input = Input::parse(bytes.as_bytes(), |r, c| {
-            let (line, col) = self.screen.locate(r, c)?;
-            render::button_at(line, col, asking)
-        });
+    }
+    fn send(&mut self, bytes: &str) -> Action {
+        self.draw();
+        self.send_before_redraw(bytes)
+    }
+    /// Input that arrives together with whatever changed the state since the last `draw`.
+    fn send_before_redraw(&mut self, bytes: &str) -> Action {
+        let input = Input::parse(bytes.as_bytes(), |row, col| self.screen.button_at(row, col));
         self.state.on_input(&input)
     }
     /// Where a text is on screen, as (row, first column).
     fn find(&mut self, text: &str) -> (usize, usize) {
         let lines = render::render(&self.state, &noon(), self.cols);
         let mut row = 1;
-        for line in lines.iter().map(|l| plain(l)) {
+        for line in lines.iter().map(|l| plain(&l.text)) {
             if let Some(i) = line.find(text) {
                 let col = line[..i].chars().count();
                 return (row + col / self.cols, col % self.cols + 1);
@@ -295,20 +304,19 @@ fn click_positions() {
     // 60 columns wraps the header, which moves the question down a row
     for cols in [60, 80, 160] {
         let mut ui = Ui::new(cols);
-        ui.state.busy = false;
         let (row, col) = ui.find(" ⟲ Use a reset ");
         for miss in [(row, col - 1), (row, col + 15), (row + 1, col), (row - 1, col)] {
             ui.click(miss);
-            assert!(!ui.state.reset_asking, "{cols} {miss:?}");
+            assert!(!ui.state.reset.asked_by.is_some(), "{cols} {miss:?}");
         }
         for hit in [col, col + 14] {
             ui.click((row, hit));
-            assert!(ui.state.reset_asking);
+            assert!(ui.state.reset.asked_by.is_some());
             let no = ui.find(" No, keep it ");
             assert_eq!(ui.click((no.0, no.1 - 1)), Action::None);
-            assert!(ui.state.reset_asking, "the gap between the buttons is neither");
+            assert!(ui.state.reset.asked_by.is_some(), "the gap between the buttons is neither");
             assert_eq!(ui.click(no), Action::None);
-            assert!(!ui.state.reset_asking);
+            assert!(!ui.state.reset.asked_by.is_some());
         }
     }
 }
@@ -326,7 +334,20 @@ fn other_mouse_events_are_ignored() {
         "\x1b[<0;".into(),
     ] {
         ui.send(&event);
-        assert!(!ui.state.reset_asking, "{event:?}");
+        assert!(!ui.state.reset.asked_by.is_some(), "{event:?}");
+    }
+}
+
+#[test]
+fn clicks_cut_short_by_a_read() {
+    let click = "\x1b[<0;36;2M";
+    for end in 1..click.len() {
+        assert!(input::cut_short(&click.as_bytes()[..end]), "{:?}", &click[..end]);
+        assert!(input::cut_short(format!("{click}{}", &click[..end]).as_bytes()));
+    }
+    let endless = format!("\x1b[<{}", "1".repeat(50));
+    for whole in ["", "y", "\x1b[A", "\x1b[<x", "\x1by", "[<0;36;2", click, endless.as_str()] {
+        assert!(!input::cut_short(whole.as_bytes()), "{whole:?}");
     }
 }
 
@@ -337,7 +358,7 @@ fn reset_question_flow() {
     // y does nothing unless the question is showing
     for key in ["y", "Y", "n", "\x1b"] {
         assert_eq!(ui.send(key), Action::None);
-        assert!(!ui.state.reset_asking);
+        assert!(!ui.state.reset.asked_by.is_some());
     }
     // opening never answers, even with the answer in the same input
     let yes_spot = {
@@ -348,21 +369,21 @@ fn reset_question_flow() {
     };
     let both = format!("\x1b[<0;{};{}M\x1b[<0;{};{}M", button.1, button.0, yes_spot.1, yes_spot.0);
     assert_eq!(ui.send(&both), Action::None);
-    assert!(ui.state.reset_asking);
+    assert!(ui.state.reset.asked_by.is_some());
     // things that are not an answer leave it open
     for keys in ["yes", "yy", "x", "\r", "\x1b[A", "yn"] {
         assert_eq!(ui.send(keys), Action::None);
-        assert!(ui.state.reset_asking, "{keys:?}");
+        assert!(ui.state.reset.asked_by.is_some(), "{keys:?}");
     }
     for no in ["n", "N", "\x1b"] {
         assert_eq!(ui.send(no), Action::None);
-        assert!(!ui.state.reset_asking);
+        assert!(!ui.state.reset.asked_by.is_some());
         ui.click(button);
     }
     // a no in the same input as a yes wins
     let (yes, no) = (ui.find(" Yes, use it "), ui.find(" No, keep it "));
     assert_eq!(ui.send(&format!("\x1b[<0;{};{}M\x1b[<0;{};{}M", yes.1, yes.0, no.1, no.0)), Action::None);
-    assert!(!ui.state.reset_asking);
+    assert!(!ui.state.reset.asked_by.is_some());
     // yes, by key and by click, exactly once
     for key in [Some("y"), Some("Y"), None] {
         ui.click(button);
@@ -371,18 +392,21 @@ fn reset_question_flow() {
             None => ui.click(yes),
         };
         assert_eq!(action, Action::OpenReset);
-        assert!(!ui.state.reset_asking);
+        assert!(!ui.state.reset.asked_by.is_some());
         assert_eq!(ui.send("y"), Action::None);
     }
     // a failure to open is shown, and cleared by asking again
     ui.state.apply(Event::ResetOpened(Err("no socket".into())), &noon());
     ui.find("couldn't open /limit-reset: no socket");
     ui.click(button);
-    assert_eq!(ui.state.reset_err, None);
+    assert_eq!(ui.state.reset.error, None);
 }
 
 // ---- refresh schedule ----
 
+fn next_job(s: &mut State, now: &ZonedDateTime) -> Option<Job> {
+    s.schedule.next_job(s.limits_at, now.timestamp())
+}
 fn done(s: &mut State, now: &ZonedDateTime, events: Vec<Event>) {
     events.into_iter().chain([Event::JobDone]).for_each(|e| s.apply(e, now));
 }
@@ -393,8 +417,8 @@ fn an_hour_of_refreshes() {
     let (mut api_calls, mut claude_calls) = (0, 0);
     for sec in 0..3600 {
         let now = later(&start, sec);
-        if let Some(job) = s.next_job(now.timestamp()) {
-            assert!(s.next_job(now.timestamp()).is_none(), "one at a time");
+        if let Some(job) = next_job(&mut s, &now) {
+            assert!(next_job(&mut s, &now).is_none(), "one at a time");
             let mut events = vec![];
             if job.api {
                 api_calls += 1;
@@ -416,7 +440,7 @@ fn api_failures_back_off_and_claude_takes_over() {
     let (mut api_at, mut claude_at) = (vec![], vec![]);
     for sec in 0..4 * 3600 {
         let now = later(&start, sec);
-        if let Some(job) = s.next_job(now.timestamp()) {
+        if let Some(job) = next_job(&mut s, &now) {
             let mut events = vec![];
             if job.api {
                 api_at.push(sec);
@@ -432,7 +456,7 @@ fn api_failures_back_off_and_claude_takes_over() {
     assert_eq!(api_at, [0, 600, 1800, 4200, 7800, 11400]); // 10, 20, 40, then every 60 min
     assert!(claude_at.windows(2).all(|w| (600..=601).contains(&(w[1] - w[0]))), "{claude_at:?}");
     s.apply(Event::Api(Ok(api())), &later(&start, 20000));
-    assert_eq!((s.api_backoff, s.credits_err.clone()), (600, None));
+    assert_eq!((s.schedule.api_wait().1, s.credits_err.clone()), (600, None));
 }
 
 #[test]
@@ -441,13 +465,47 @@ fn useless_answers_do_not_cause_a_busy_loop() {
         let (mut s, mut calls) = (State::default(), 0);
         for sec in 0..3600 {
             let now = later(&noon(), sec);
-            if let Some(Job { claude, .. }) = s.next_job(now.timestamp()) {
+            if let Some(Job { claude, .. }) = next_job(&mut s, &now) {
                 calls += claude as i32;
                 done(&mut s, &now, vec![Event::Api(Err("x".into())), Event::Claude(answer.clone())]);
             }
         }
         assert!(calls <= 6, "{calls}");
     }
+}
+
+#[test]
+fn claude_file_is_read_when_it_changes_at_most_once_a_minute() {
+    let (mut s, start) = (Schedule::default(), noon());
+    // the file changes at 30 s and every second from 1000 s to 1200 s
+    let version = |sec: i64| Some((if sec < 30 { 0 } else { sec.clamp(999, 1200) }, 0, 1));
+    let mut looks = 0;
+    let mut reads = vec![];
+    for sec in 0..2500 {
+        let look = || {
+            looks += 1;
+            version(sec)
+        };
+        if s.file_due(later(&start, sec).timestamp(), look) {
+            reads.push(sec);
+        }
+    }
+    // and after ten minutes without a change, as offers come and go by the clock
+    assert_eq!(reads, [0, 60, 660, 1000, 1060, 1120, 1180, 1240, 1840, 2440]);
+    assert!(looks < 2000, "it isn't looked at in the first minute after a read: {looks}");
+}
+
+#[test]
+fn claude_file_is_read_right_after_a_claude_call() {
+    let (mut s, now) = (Schedule::default(), noon().timestamp());
+    let due = |s: &mut Schedule| s.file_due(now, || Some((1, 0, 1)));
+    assert!(due(&mut s) && !due(&mut s));
+    s.claude_worked(now);
+    assert!(due(&mut s) && !due(&mut s));
+    s.claude_failed(now);
+    assert!(due(&mut s) && !due(&mut s));
+    // the clock was set back an hour
+    assert!(s.file_due(later(&noon(), -3600).timestamp(), || None));
 }
 
 #[test]
@@ -460,8 +518,11 @@ fn failures_keep_the_last_good_data() {
         vec![Event::Api(Err("HTTP 500".into())), Event::Claude(Err("offline".into()))],
     );
     assert_eq!((s.limits.len(), s.sections.len(), s.credits.is_some()), (3, 2, true));
-    let screen =
-        render::render(&s, &later(&now, 700), 160).iter().map(|l| plain(l)).collect::<Vec<_>>().join("\n");
+    let screen = render::render(&s, &later(&now, 700), 160)
+        .iter()
+        .map(|l| plain(&l.text))
+        .collect::<Vec<_>>()
+        .join("\n");
     assert!(
         screen.contains("refresh failed: offline")
             && screen.contains("stale (HTTP 500)")
@@ -473,14 +534,14 @@ fn failures_keep_the_last_good_data() {
 fn refresh_key_is_ignored_while_busy() {
     let mut ui = Ui::new(160);
     let now = noon();
-    ui.state.next_job(now.timestamp());
+    next_job(&mut ui.state, &now);
     ui.send("r"); // busy
     done(&mut ui.state, &now, vec![Event::Api(Ok(api())), Event::Claude(Ok(USAGE.into()))]);
-    assert_eq!(ui.state.next_job(now.timestamp()), None);
+    assert_eq!(next_job(&mut ui.state, &now), None);
     let spot = ui.find(" ↻ Refresh now ");
     for press in ["r".to_string(), "R".to_string(), format!("\x1b[<0;{};{}M", spot.1, spot.0)] {
         ui.send(&press);
-        assert_eq!(ui.state.next_job(now.timestamp()), Some(Job { api: false, claude: true }));
+        assert_eq!(next_job(&mut ui.state, &now), Some(Job { api: false, claude: true }));
         done(&mut ui.state, &now, vec![Event::Claude(Ok(USAGE.into()))]);
     }
 }
@@ -506,15 +567,35 @@ fn cached_copy_is_used_only_when_newer() {
 }
 
 #[test]
+fn data_from_the_future_is_replaced() {
+    // the clock was two hours fast, then put right
+    let (mut s, now) = (State::default(), noon());
+    done(&mut s, &later(&now, 7200), vec![Event::Api(Ok(api())), Event::Claude(Ok(USAGE.into()))]);
+    let new = "Current session: 50% used · resets Dec 24 at 4:40pm";
+    done(&mut s, &now, vec![Event::Claude(Ok(new.into()))]);
+    assert_eq!((s.limits[0].pct, s.limits_at), (50, Some(now.timestamp())));
+    // the credits file has local times without a zone: this one was just saved further east
+    let mut s = State::default();
+    let saved = CREDITS.replace("2026-12-23T21:25:15", "2026-12-24T23:55:00");
+    assert_ne!(saved, CREDITS);
+    s.load_credits(&saved, &now).unwrap();
+    done(&mut s, &now, vec![Event::Api(Ok(api()))]);
+    assert_eq!(
+        (s.credits, s.credits_err, s.credits_at),
+        (api().credits.unwrap(), None, Some(now.timestamp()))
+    );
+}
+
+#[test]
 fn credits_file_round_trip() {
     let mut s = State::default();
     s.load_credits(CREDITS, &noon()).unwrap();
-    assert_eq!((s.credits_err.as_deref(), s.api_backoff), (Some("HTTP 401"), 3600));
+    assert_eq!((s.credits_err.as_deref(), s.schedule.api_wait().1), (Some("HTTP 401"), 3600));
     assert_eq!(s.credits.as_ref().unwrap().used, 1234.56);
     let (mut again, saved) = (State::default(), s.saved_credits(&noon()));
     assert!(saved.contains("2026-12-23T21:25:15.562942"), "{saved}");
     again.load_credits(&saved, &noon()).unwrap();
-    assert_eq!((again.credits_at, again.api_next), (s.credits_at, s.api_next));
+    assert_eq!((again.credits_at, again.schedule.api_wait()), (s.credits_at, s.schedule.api_wait()));
     for bad in [
         "",
         "{}",
@@ -523,8 +604,32 @@ fn credits_file_round_trip() {
     ] {
         let mut s = State::default();
         assert_eq!(s.load_credits(bad, &noon()), None);
-        assert_eq!((s.credits, s.api_next), (None, Timestamp::UNIX_EPOCH));
+        assert_eq!((s.credits, s.schedule.api_wait().0), (None, Timestamp::UNIX_EPOCH));
     }
+}
+
+// ---- replaced binary ----
+
+#[test]
+fn a_new_binary_is_started_once_it_has_settled() {
+    let path = std::env::temp_dir().join(format!("cmux-usage-test-{}-binary", std::process::id()));
+    fs::write(&path, "old").unwrap();
+    let (mut binary, start) = (Binary::new(path.clone()), Instant::now());
+    let mut replaced = |ms| binary.replaced(start + Duration::from_millis(ms));
+    assert!(!replaced(0) && !replaced(5000), "nothing new");
+    let install = |text| {
+        // a new file each time, as a second write could fall within the clock's resolution
+        fs::write(path.with_extension("new"), text).unwrap();
+        fs::rename(path.with_extension("new"), &path).unwrap();
+    };
+    install("half a cop");
+    // keys and clicks wake the app many times a second
+    assert!((5000..5800).step_by(10).all(|ms| !replaced(ms)), "too early");
+    install("a whole copy");
+    assert!(!replaced(5900) && !replaced(6700), "changed again, so wait again");
+    assert!(replaced(6900));
+    fs::remove_file(&path).unwrap();
+    assert!(!replaced(7000) && !replaced(9000), "gone");
 }
 
 // ---- drawing ----
@@ -543,23 +648,38 @@ fn only_changed_lines_are_written() {
 }
 
 #[test]
+fn a_question_not_drawn_yet_cannot_be_answered() {
+    let mut ui = Ui::new(160);
+    ui.state.apply(Event::Claude(Ok(USAGE.into())), &noon()); // something to click on in its place
+    ui.state.reset.ask(Asker::Agent);
+    let (row, col) = ui.find(" Yes, use it ");
+    ui.send("n");
+    ui.draw();
+    // the signal from `ask-reset` and a click meant for something else, in one pass of the main loop
+    ui.state.reset.ask(Asker::Agent);
+    assert_eq!(ui.send_before_redraw(&format!("\x1b[<0;{col};{row}M")), Action::None);
+    assert!(ui.state.reset.asked_by.is_some(), "still waiting for an answer");
+    assert_eq!(ui.click((row, col)), Action::OpenReset);
+}
+
+#[test]
 fn a_question_from_an_agent_takes_a_click() {
     let mut ui = Ui::new(160);
-    assert!(ui.state.ask_for_agent());
-    assert!(!ui.state.ask_for_agent(), "already showing");
+    assert!(ui.state.reset.ask(Asker::Agent));
+    assert!(!ui.state.reset.ask(Asker::Agent), "already showing");
     let yes = ui.find(" Yes, use it ");
     ui.find("asked by an agent");
     for key in ["y", "Y", "\r"] {
         assert_eq!(ui.send(key), Action::None);
-        assert!(ui.state.reset_asking);
+        assert!(ui.state.reset.asked_by.is_some());
     }
     ui.send("n");
-    assert!(!ui.state.reset_asking);
-    ui.state.ask_for_agent();
+    assert!(!ui.state.reset.asked_by.is_some());
+    ui.state.reset.ask(Asker::Agent);
     assert_eq!(ui.click(yes), Action::OpenReset);
     // the next one, opened by hand, takes the key again
     let button = ui.find(" ⟲ Use a reset ");
     ui.click(button);
-    assert!(!ui.state.ask_for_agent(), "an agent can't take over an open question");
+    assert!(!ui.state.reset.ask(Asker::Agent), "an agent can't take over an open question");
     assert_eq!(ui.send("y"), Action::OpenReset);
 }

@@ -6,7 +6,7 @@ use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, ExitStatus};
+use std::process::{Child, Command, ExitStatus, Stdio};
 use std::time::{Duration, Instant};
 
 const APP: &str = env!("CARGO_BIN_EXE_cmux-usage");
@@ -132,6 +132,17 @@ impl App {
         self.tty.write_all(bytes.as_bytes()).unwrap();
     }
 
+    /// Waits until the app has taken everything sent so far.
+    fn wait_until_read(&self) {
+        let start = Instant::now();
+        let mut unread: libc::c_int = 1;
+        while unread > 0 {
+            assert!(start.elapsed() < Duration::from_secs(30), "input is never read");
+            std::thread::yield_now();
+            assert_eq!(unsafe { libc::ioctl(self.slave.as_raw_fd(), libc::FIONREAD, &mut unread) }, 0);
+        }
+    }
+
     fn signal(&self, signal: i32) {
         unsafe { libc::kill(self.child.id() as i32, signal) };
     }
@@ -216,6 +227,17 @@ fn closed_tab_ends_the_program() {
 }
 
 #[test]
+fn an_error_with_nowhere_to_print_it_is_not_a_crash() {
+    // as when the tab closes while the app is drawing
+    let (reader, writer) = std::io::pipe().unwrap();
+    drop(reader);
+    let mut cmd = Command::new(APP);
+    cmd.env("HOME", "/nonexistent").env("CMUX_USAGE_TEST_BIN", "/nonexistent");
+    let status = cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(writer).status().unwrap();
+    assert_eq!((status.code(), status.signal()), (Some(1), None));
+}
+
+#[test]
 fn panic_restores_the_terminal() {
     let example = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/debug/examples/panic");
     let mut app = App::start_program("panic", |_| {}, |_| example.clone());
@@ -283,6 +305,33 @@ fn only_yes_opens_the_reset_tab() {
     assert_eq!(app.calls("cmux"), [expected]);
     // the app never runs the reset itself
     assert!(app.calls("claude").iter().all(|c| c.ends_with(" /usage")), "{:?}", app.calls("claude"));
+}
+
+#[test]
+fn a_click_split_across_two_reads_still_counts() {
+    let mut app = App::start("split", |_| {});
+    app.ready();
+    let button = "\x1b[<0;36;2M";
+    for cut in [1, 2, 6, 9] {
+        // the rest must come soon after the app has read the start, so allow for a busy machine
+        let mut gaps = vec![];
+        let opened = (0..5).any(|_| {
+            app.send(&button[..cut]);
+            app.wait_until_read();
+            let start = Instant::now();
+            app.send(&button[cut..]);
+            gaps.push(start.elapsed());
+            let start = Instant::now();
+            while start.elapsed() < Duration::from_secs(1) && !app.seen.contains("Are you sure") {
+                app.read();
+            }
+            app.seen.contains("Are you sure")
+        });
+        assert!(opened, "lost when split after {cut} bytes, sent {gaps:?} apart");
+        app.wait_for("Are you sure");
+        app.send("\x1b"); // Esc on its own is still a no
+        app.wait_for("\x1b[J");
+    }
 }
 
 #[test]

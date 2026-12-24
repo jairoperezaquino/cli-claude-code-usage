@@ -1,6 +1,9 @@
 //! Remembers what is on screen and produces only the bytes needed to change it.
 
 use std::fmt::Write;
+use std::ops::Range;
+
+use crate::input::Button;
 
 /// Terminal columns a character takes. Covers what offers and labels can plausibly contain.
 fn char_width(c: char) -> usize {
@@ -39,8 +42,38 @@ fn extent(line: &str, cols: usize) -> (usize, usize) {
     (rows, col)
 }
 
+/// One line of the dashboard: text with colours, and where the buttons in it are.
+#[derive(Default)]
+pub struct Line {
+    pub text: String,
+    /// The 1-based columns each button covers.
+    buttons: Vec<(Range<usize>, Button)>,
+}
+
+impl From<String> for Line {
+    fn from(text: String) -> Line {
+        Line { text, buttons: Vec::new() }
+    }
+}
+
+impl Line {
+    pub fn text(mut self, text: &str) -> Line {
+        self.text.push_str(text);
+        self
+    }
+
+    /// Adds text that can be clicked.
+    pub fn button(mut self, text: &str, button: Button) -> Line {
+        let next_col = |line: &str| extent(line, usize::MAX).1 + 1;
+        let start = next_col(&self.text);
+        self.text.push_str(text);
+        self.buttons.push((start..next_col(&self.text), button));
+        self
+    }
+}
+
 struct Drawn {
-    text: String,
+    line: Line,
     row: usize,
     rows: usize,
 }
@@ -55,7 +88,7 @@ pub struct Screen {
 impl Screen {
     /// Bytes that turn the current screen into `lines`; empty when nothing changed. Lines that
     /// don't fit the height are left out.
-    pub fn update(&mut self, lines: Vec<String>, cols: usize, rows: usize) -> String {
+    pub fn update(&mut self, lines: Vec<Line>, cols: usize, rows: usize) -> String {
         let cols = cols.max(1);
         let mut out = String::new();
         if (cols, rows) != (self.cols, self.rows) {
@@ -66,19 +99,19 @@ impl Screen {
         let bottom = |drawn: &[Drawn]| drawn.last().map_or(1, |d| d.row + d.rows);
         let old_bottom = bottom(&self.drawn);
         let mut drawn: Vec<Drawn> = Vec::with_capacity(lines.len());
-        for (i, text) in lines.into_iter().enumerate() {
+        for (i, line) in lines.into_iter().enumerate() {
             let row = bottom(&drawn);
-            let (height, used) = extent(&text, cols);
+            let (height, used) = extent(&line.text, cols);
             if row + height > rows + 1 {
                 break;
             }
-            if !self.drawn.get(i).is_some_and(|old| old.row == row && old.text == text) {
-                let _ = write!(out, "\x1b[{row};1H{text}");
+            if !self.drawn.get(i).is_some_and(|old| old.row == row && old.line.text == line.text) {
+                let _ = write!(out, "\x1b[{row};1H{}", line.text);
                 if used < cols {
                     out.push_str("\x1b[K"); // on a full row this would erase the last character
                 }
             }
-            drawn.push(Drawn { text, row, rows: height });
+            drawn.push(Drawn { line, row, rows: height });
         }
         let end = bottom(&drawn);
         if end < old_bottom && end <= rows {
@@ -88,10 +121,11 @@ impl Screen {
         out
     }
 
-    /// Which line, and which column of it, is drawn at a 1-based screen position.
-    pub fn locate(&self, row: usize, col: usize) -> Option<(usize, usize)> {
-        let i = self.drawn.iter().position(|d| (d.row..d.row + d.rows).contains(&row))?;
-        Some((i, (row - self.drawn[i].row) * self.cols + col))
+    /// The button drawn at a 1-based screen position.
+    pub fn button_at(&self, row: usize, col: usize) -> Option<Button> {
+        let drawn = self.drawn.iter().find(|d| (d.row..d.row + d.rows).contains(&row))?;
+        let col = (row - drawn.row) * self.cols + col; // as if the line had not wrapped
+        drawn.line.buttons.iter().find(|(cols, _)| cols.contains(&col)).map(|(_, button)| *button)
     }
 
     /// Forget what is drawn, so the next update repaints everything.

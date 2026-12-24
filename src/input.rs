@@ -30,6 +30,19 @@ impl Input {
     }
 }
 
+/// Whether the read ended inside a mouse report, "ESC [ < 0 ; column ; row M", whose rest is still on
+/// its way. A lone ESC may be the key or the start of one.
+pub fn cut_short(bytes: &[u8]) -> bool {
+    let Some(start) = bytes.iter().rposition(|b| *b == b'\x1b') else {
+        return false;
+    };
+    match &bytes[start + 1..] {
+        [] | [b'['] => true,
+        [b'[', b'<', rest @ ..] => rest.len() < 16 && rest.iter().all(|b| b.is_ascii_digit() || *b == b';'),
+        _ => false,
+    }
+}
+
 /// Left button presses in SGR encoding, "ESC [ < 0 ; column ; row M", as (row, column).
 fn left_clicks(text: &str) -> Vec<(usize, usize)> {
     let report = |part: &str| {

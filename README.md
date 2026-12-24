@@ -88,8 +88,13 @@ tools/screenshot.py                                    # redraw docs/screenshot.
 
 | | |
 |---|---|
-| `parse` `clock` `wrap` `state` `render` `screen` `input` | no I/O; tested in `tests/pure.rs` |
-| `fetch` `term` `main` | programs, files, terminal, event loop; tested in `tests/pty.rs` in a pseudo-terminal |
+| `main` | the event loop: handle results, start what is due, draw, sleep |
+| `state` `schedule` `reset` | what is on screen, when each source is due, the reset question |
+| `parse` `clock` | the sources' formats, one file each; dates and countdowns |
+| `render` `style` `wrap` `screen` `input` | the layout, its colours, writing only what changed, clicks and keys |
+| `fetch` `binary` `term` `sys` | programs and files, restarting into a new version, the terminal, all `unsafe` code |
+| `tests/pure.rs` | everything that needs no terminal |
+| `tests/pty.rs` | the real program in a pseudo-terminal |
 | `tools/reference/usage.py` | the original, kept as the reference for layout and maths |
 
 Tests must never reach the live API or run `/limit-reset`, which can use up a real reset.
