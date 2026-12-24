@@ -72,6 +72,12 @@ fn after(now: Timestamp, secs: i64) -> Timestamp {
     now.checked_add(jiff::SignedDuration::from_secs(secs)).unwrap_or(now)
 }
 
+/// Whether data from `at` replaces what we `have`. Data from the future doesn't count: it was dated
+/// before the clock was set back, or saved in another time zone.
+fn newer(at: Timestamp, have: Option<Timestamp>, now: Timestamp) -> bool {
+    have.is_none_or(|have| at > have || have > after(now, 60))
+}
+
 impl Default for State {
     fn default() -> Self {
         State {
@@ -122,17 +128,17 @@ impl State {
         let at = now.timestamp();
         match event {
             Event::Api(Ok(Usage { credits: Err(e), limits })) => {
-                self.apply_limits(limits, at);
+                self.apply_limits(limits, at, at);
                 self.api_failed(e, at);
             }
             Event::Api(Ok(usage)) => {
-                self.apply_usage(usage, at);
+                self.apply_usage(usage, at, at);
                 self.api_backoff = REFRESH;
                 self.api_next = after(at, REFRESH);
             }
             Event::Api(Err(e)) => self.api_failed(e, at),
             Event::Claude(Ok(text)) => {
-                self.apply_limits(parse::limits_text(&text, now), at);
+                self.apply_limits(parse::limits_text(&text, now), at, at);
                 self.sections = parse::sections(&text);
                 self.claude_err = None;
                 self.claude_next = after(at, LISTS_REFRESH);
@@ -153,23 +159,25 @@ impl State {
         self.api_backoff = (self.api_backoff * 2).min(MAX_BACKOFF);
     }
 
-    fn apply_limits(&mut self, limits: Vec<Limit>, at: Timestamp) {
-        if !limits.is_empty() && self.limits_at.is_none_or(|have| at > have) {
+    fn apply_limits(&mut self, limits: Vec<Limit>, at: Timestamp, now: Timestamp) {
+        if !limits.is_empty() && newer(at, self.limits_at, now) {
             self.limits = limits;
             self.limits_at = Some(at);
         }
     }
 
-    fn apply_usage(&mut self, usage: Usage, at: Timestamp) {
+    fn apply_usage(&mut self, usage: Usage, at: Timestamp, now: Timestamp) {
         if let Ok(credits) = usage.credits
-            && self.credits_at.is_none_or(|have| at > have)
+            && newer(at, self.credits_at, now)
         {
             self.credits = credits;
             self.credits_at = Some(at);
             self.credits_err = None;
         }
-        self.apply_limits(usage.limits, at);
-        self.usage_at = self.usage_at.max(Some(at));
+        self.apply_limits(usage.limits, at, now);
+        if newer(at, self.usage_at, now) {
+            self.usage_at = Some(at);
+        }
     }
 
     /// Claude Code's own file: current offers, and its cached copy of the usage response.
@@ -178,7 +186,7 @@ impl State {
             self.offers = offers;
         }
         if let Some((at, usage)) = file.usage.filter(|(at, _)| *at <= after(now, 60)) {
-            self.apply_usage(usage, at);
+            self.apply_usage(usage, at, now);
         }
     }
 

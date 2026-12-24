@@ -519,6 +519,26 @@ fn cached_copy_is_used_only_when_newer() {
 }
 
 #[test]
+fn data_from_the_future_is_replaced() {
+    // the clock was two hours fast, then put right
+    let (mut s, now) = (State::default(), noon());
+    done(&mut s, &later(&now, 7200), vec![Event::Api(Ok(api())), Event::Claude(Ok(USAGE.into()))]);
+    let new = "Current session: 50% used · resets Dec 24 at 4:40pm";
+    done(&mut s, &now, vec![Event::Claude(Ok(new.into()))]);
+    assert_eq!((s.limits[0].pct, s.limits_at), (50, Some(now.timestamp())));
+    // the credits file has local times without a zone: this one was just saved further east
+    let mut s = State::default();
+    let saved = CREDITS.replace("2026-12-23T21:25:15", "2026-12-24T23:55:00");
+    assert_ne!(saved, CREDITS);
+    s.load_credits(&saved, &now).unwrap();
+    done(&mut s, &now, vec![Event::Api(Ok(api()))]);
+    assert_eq!(
+        (s.credits, s.credits_err, s.credits_at),
+        (api().credits.unwrap(), None, Some(now.timestamp()))
+    );
+}
+
+#[test]
 fn credits_file_round_trip() {
     let mut s = State::default();
     s.load_credits(CREDITS, &noon()).unwrap();
