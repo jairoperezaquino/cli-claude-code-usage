@@ -3,7 +3,8 @@
 use std::fs;
 use std::io::{self, Read, Write};
 use std::os::fd::{AsRawFd, RawFd};
-use std::path::PathBuf;
+use std::os::unix::fs::MetadataExt;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
@@ -184,6 +185,14 @@ pub fn ask_running_dashboard() -> Result<(), String> {
     // SAFETY: kill takes plain integers.
     let asked = pids.filter(|p| unsafe { libc::kill(*p, crate::term::ASK_RESET) } == 0).count();
     if asked == 0 { Err("the dashboard is not running".to_string()) } else { Ok(()) }
+}
+
+/// Changes whenever a file is written or replaced: modification time and inode.
+pub type Stamp = (i64, i64, u64);
+
+pub fn stamp(path: &Path) -> Option<Stamp> {
+    let m = fs::metadata(path).ok()?;
+    Some((m.mtime(), m.mtime_nsec(), m.ino()))
 }
 
 pub fn load_credits() -> Option<String> {

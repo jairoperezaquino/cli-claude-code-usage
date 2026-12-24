@@ -1,6 +1,7 @@
 //! Claude usage dashboard. `fetch` and `term` do the I/O; everything else is pure and tested
 //! without a terminal.
 
+pub mod binary;
 pub mod clock;
 pub mod fetch;
 pub mod input;

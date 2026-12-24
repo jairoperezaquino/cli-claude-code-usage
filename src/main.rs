@@ -1,11 +1,11 @@
 use std::fs;
-use std::os::unix::fs::MetadataExt;
 use std::os::unix::process::CommandExt;
-use std::path::PathBuf;
 use std::process::{Command, ExitCode};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread;
 
+use cmux_usage::binary::Binary;
+use cmux_usage::fetch::{Stamp, stamp};
 use cmux_usage::input::Input;
 use cmux_usage::screen::Screen;
 use cmux_usage::state::{Action, Event, State};
@@ -17,36 +17,6 @@ use jiff::ZonedDateTime;
 const FILE_INTERVAL: i64 = 60;
 /// Offers start and end by the clock, so reread now and then even if the file didn't change.
 const FILE_MAX_AGE: i64 = 600;
-
-type Stamp = (i64, i64, u64);
-
-fn stamp(path: &PathBuf) -> Option<Stamp> {
-    let m = fs::metadata(path).ok()?;
-    Some((m.mtime(), m.mtime_nsec(), m.ino()))
-}
-
-/// Our own binary. Restarts into a new one once it has been in place for a full check, so a
-/// copy still being written is not started.
-struct Binary {
-    path: PathBuf,
-    started: Option<Stamp>,
-    seen: Option<Stamp>,
-}
-
-impl Binary {
-    fn new() -> Binary {
-        let path = std::env::current_exe().unwrap_or_default();
-        let started = stamp(&path);
-        Binary { path, started, seen: started }
-    }
-
-    fn replaced(&mut self) -> bool {
-        let now = stamp(&self.path);
-        let settled = now.is_some() && now == self.seen;
-        self.seen = now;
-        settled && now != self.started
-    }
-}
 
 struct App {
     state: State,
@@ -135,7 +105,7 @@ impl App {
 }
 
 fn run() -> std::io::Result<ExitCode> {
-    let mut binary = Binary::new();
+    let mut binary = Binary::new(std::env::current_exe().unwrap_or_default());
     let pipe = term::listen()?;
     let _guard = term::Guard::new()?;
     let mut app = App {
