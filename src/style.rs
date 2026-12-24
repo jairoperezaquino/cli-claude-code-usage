@@ -1,10 +1,8 @@
 //! The colours in use, and what the less obvious ones are for.
 
-use std::fmt::{self, Display};
-
-/// Terminal codes that switch a style on. Displays as those codes.
+/// Holds the terminal codes that switch the style on.
 #[derive(Clone, Copy, PartialEq)]
-pub struct Style(&'static str);
+pub struct Style(pub &'static str);
 
 /// Switches every style off.
 pub const RESET: Style = Style("\x1b[0m");
@@ -32,13 +30,7 @@ pub const BAR_MARK: Style = Style("\x1b[97m\x1b[1m");
 
 impl Style {
     /// `text` in this style, and plain after it.
-    pub fn paint(self, text: impl Display) -> String {
-        format!("{self}{text}{RESET}")
-    }
-}
-
-impl Display for Style {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        f.write_str(self.0)
+    pub fn paint(self, text: &str) -> String {
+        [self.0, text, RESET.0].concat()
     }
 }

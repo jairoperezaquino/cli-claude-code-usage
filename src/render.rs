@@ -29,17 +29,17 @@ pub fn bar(pct: f64, width: usize, mark: Option<f64>) -> String {
     for i in 0..width {
         let bg = if i < filled { fill } else { BAR_EMPTY };
         if bg != last {
-            out += &bg.to_string();
+            out += bg.0;
             last = bg;
         }
         if at == Some(i) {
-            out += &BAR_MARK.paint('│');
+            out += &BAR_MARK.paint("│");
             last = RESET;
         } else {
             out.push(' ');
         }
     }
-    out + &RESET.to_string()
+    out + RESET.0
 }
 
 /// Usage against an even burn: points over/under the clock, and where that rate ends up.
@@ -60,10 +60,10 @@ pub fn pace(pct: f64, frac: Option<f64>) -> String {
         RED
     };
     let tail = match projected {
-        Some(p) => format!(" {}", DIM.paint(format!("→ ~{p:>3.0}%"))),
+        Some(p) => format!(" {}", DIM.paint(&format!("→ ~{p:>3.0}%"))),
         None => " ".repeat(8),
     };
-    color.paint(format!("{arrow}{:>3.0} {word:<5}", delta.abs())) + &tail
+    color.paint(&format!("{arrow}{:>3.0} {word:<5}", delta.abs())) + &tail
 }
 
 /// "week (all models)" -> "Week · all"
@@ -97,10 +97,10 @@ fn hour_minute(at: Timestamp, zone: &TimeZone) -> String {
 fn limit_line(l: &Limit, now: Timestamp, width: usize, show_date: bool) -> String {
     let frac = clock::elapsed(&l.name, l.at, now);
     let tail = match l.at {
-        None => DIM.paint(format!("resets {}", l.resets)),
+        None => DIM.paint(&format!("resets {}", l.resets)),
         Some(at) => {
             let left = match clock::countdown(at, now) {
-                Some(left) => format!("resets in {}", BOLD.paint(left)),
+                Some(left) => format!("resets in {}", BOLD.paint(&left)),
                 None => GREEN.paint("resetting…"),
             };
             let date = if show_date { format!("  {}", DIM.paint(&l.resets)) } else { String::new() };
@@ -113,13 +113,13 @@ fn limit_line(l: &Limit, now: Timestamp, width: usize, show_date: bool) -> Strin
 fn credits_line(c: &Credits, s: &State, now: &ZonedDateTime, width: usize) -> String {
     let (frac, resets) = clock::month_progress(now);
     let sym = if c.currency == "USD" { "$".to_string() } else { format!("{} ", c.currency) };
-    let used = BOLD.paint(format!("{sym}{}", money(c.used)));
+    let used = BOLD.paint(&format!("{sym}{}", money(c.used)));
     let limit = format!("{sym}{}", money(c.limit));
     let month = MONTHS[resets.month() as usize - 1];
     let as_of = s.credits_at.map(|at| hour_minute(at, now.time_zone())).unwrap_or_default();
-    let dates = DIM.paint(format!("resets {month} {} · as of {as_of}", resets.day()));
+    let dates = DIM.paint(&format!("resets {month} {} · as of {as_of}", resets.day()));
     let stale = match &s.credits_err {
-        Some(e) => format!("  {}", YELLOW.paint(format!("stale ({e})"))),
+        Some(e) => format!("  {}", YELLOW.paint(&format!("stale ({e})"))),
         None => String::new(),
     };
     bar_line("Credits", c.pct, Some(frac), width) + &format!("{used} / {limit}  {dates}{stale}")
@@ -127,7 +127,7 @@ fn credits_line(c: &Credits, s: &State, now: &ZonedDateTime, width: usize) -> St
 
 /// What limits and credits have in common: name, bar, percent and pace.
 fn bar_line(name: &str, pct: f64, frac: Option<f64>, width: usize) -> String {
-    let percent = BOLD.paint(format!("{:>3}%", pct as i64));
+    let percent = BOLD.paint(&format!("{:>3}%", pct as i64));
     format!("  {name:<16} {} {percent}  {}  ", bar(pct, width, frac), pace(pct, frac))
 }
 
@@ -148,7 +148,7 @@ fn header(s: &State, zone: &TimeZone) -> Line {
         .text("  ")
         .button(&BUTTON.paint(" ⟲ Use a reset "), Button::Reset)
         .text("   ")
-        .text(&DIM.paint(format!("{status} · every {} min · or press r", REFRESH / 60)))
+        .text(&DIM.paint(&format!("{status} · every {} min · or press r", REFRESH / 60)))
 }
 
 fn question(asker: Asker) -> Line {
@@ -187,7 +187,7 @@ pub fn render(s: &State, now: &ZonedDateTime, cols: usize) -> Vec<Line> {
     }
 
     for offer in &s.offers {
-        out.push(format!("  {}", NOTICE.paint(format!("★ {}", offer.title))).into());
+        out.push(format!("  {}", NOTICE.paint(&format!("★ {}", offer.title))).into());
         let text = wrap(&offer.text, cols.saturating_sub(6).clamp(20, 100));
         out.extend(text.iter().map(|l| format!("    {}", DIM.paint(l)).into()));
     }
@@ -207,7 +207,7 @@ pub fn render(s: &State, now: &ZonedDateTime, cols: usize) -> Vec<Line> {
     } else if let Some(e) = &s.credits_err {
         let e: String = e.chars().take(60).collect();
         let retry = hour_minute(s.schedule.api_wait().0, zone);
-        let text = DIM.paint(format!("unavailable ({e}) · retry {retry}"));
+        let text = DIM.paint(&format!("unavailable ({e}) · retry {retry}"));
         out.extend([blank(), format!("  {:<16} {text}", "Credits").into()]);
     }
 
