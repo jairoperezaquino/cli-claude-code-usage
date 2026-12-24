@@ -1,0 +1,1 @@
+{"credits": {"used": 1234.56, "limit": 2000.0, "pct": 61.728, "currency": "USD"}, "credits_err": "HTTP 401", "credits_at": "2026-12-23T21:25:15.562942", "credits_next": 1798127283.2913458, "credits_backoff": 3600}

@@ -1,0 +1,205 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1061 496" width="1061" role="img" aria-label="The dashboard, drawn from sample data">
+<rect width="100%" height="100%" rx="10" fill="#0d1117"/>
+<circle cx="20" cy="20" r="5.5" fill="#ff5f57"/>
+<circle cx="38" cy="20" r="5.5" fill="#febc2e"/>
+<circle cx="56" cy="20" r="5.5" fill="#28c840"/>
+<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14">
+<rect x="160.8" y="59" width="126.3" height="18" fill="#3a3f47"/>
+<rect x="303.6" y="59" width="126.3" height="18" fill="#3a3f47"/>
+<rect x="177.6" y="173" width="84.3" height="18" fill="#2ea043"/>
+<rect x="261.6" y="173" width="168.3" height="18" fill="#3a3f47"/>
+<rect x="177.6" y="211" width="143.1" height="18" fill="#bb8009"/>
+<rect x="320.4" y="211" width="109.5" height="18" fill="#3a3f47"/>
+<rect x="177.6" y="249" width="33.9" height="18" fill="#2ea043"/>
+<rect x="211.2" y="249" width="218.7" height="18" fill="#3a3f47"/>
+<rect x="177.6" y="287" width="67.5" height="18" fill="#2ea043"/>
+<rect x="244.8" y="287" width="185.1" height="18" fill="#3a3f47"/>
+<text x="34.8" y="73" fill="#e6edf3" font-weight="700" textLength="50.4">Claude</text>
+<text x="93.6" y="73" fill="#e6edf3" font-weight="700" textLength="42.0">usage</text>
+<text x="169.2" y="73" fill="#ffffff" font-weight="700">↻</text>
+<text x="186.0" y="73" fill="#ffffff" font-weight="700" textLength="58.8">Refresh</text>
+<text x="253.2" y="73" fill="#ffffff" font-weight="700" textLength="25.2">now</text>
+<text x="312.0" y="73" fill="#ffffff" font-weight="700">⟲</text>
+<text x="328.8" y="73" fill="#ffffff" font-weight="700" textLength="25.2">Use</text>
+<text x="362.4" y="73" fill="#ffffff" font-weight="700">a</text>
+<text x="379.2" y="73" fill="#ffffff" font-weight="700" textLength="42.0">reset</text>
+<text x="454.8" y="73" fill="#e6edf3" opacity="0.6" textLength="58.8">updated</text>
+<text x="522.0" y="73" fill="#e6edf3" opacity="0.6" textLength="67.2">14:05:10</text>
+<text x="597.6" y="73" fill="#e6edf3" opacity="0.6">·</text>
+<text x="614.4" y="73" fill="#e6edf3" opacity="0.6" textLength="42.0">every</text>
+<text x="664.8" y="73" fill="#e6edf3" opacity="0.6" textLength="16.8">10</text>
+<text x="690.0" y="73" fill="#e6edf3" opacity="0.6" textLength="25.2">min</text>
+<text x="723.6" y="73" fill="#e6edf3" opacity="0.6">·</text>
+<text x="740.4" y="73" fill="#e6edf3" opacity="0.6" textLength="16.8">or</text>
+<text x="765.6" y="73" fill="#e6edf3" opacity="0.6" textLength="42.0">press</text>
+<text x="816.0" y="73" fill="#e6edf3" opacity="0.6">r</text>
+<text x="34.8" y="111" fill="#d29922" font-weight="700">★</text>
+<text x="51.6" y="111" fill="#d29922" font-weight="700" textLength="16.8">2x</text>
+<text x="76.8" y="111" fill="#d29922" font-weight="700" textLength="42.0">usage</text>
+<text x="127.2" y="111" fill="#d29922" font-weight="700" textLength="25.2">and</text>
+<text x="160.8" y="111" fill="#d29922" font-weight="700">a</text>
+<text x="177.6" y="111" fill="#d29922" font-weight="700" textLength="33.6">free</text>
+<text x="219.6" y="111" fill="#d29922" font-weight="700" textLength="42.0">reset</text>
+<text x="51.6" y="130" fill="#e6edf3" opacity="0.6" textLength="16.8">As</text>
+<text x="76.8" y="130" fill="#e6edf3" opacity="0.6">a</text>
+<text x="93.6" y="130" fill="#e6edf3" opacity="0.6" textLength="58.8">holiday</text>
+<text x="160.8" y="130" fill="#e6edf3" opacity="0.6" textLength="42.0">gift,</text>
+<text x="211.2" y="130" fill="#e6edf3" opacity="0.6" textLength="25.2">you</text>
+<text x="244.8" y="130" fill="#e6edf3" opacity="0.6" textLength="25.2">get</text>
+<text x="278.4" y="130" fill="#e6edf3" opacity="0.6" textLength="16.8">up</text>
+<text x="303.6" y="130" fill="#e6edf3" opacity="0.6" textLength="16.8">to</text>
+<text x="328.8" y="130" fill="#e6edf3" opacity="0.6" textLength="16.8">2x</text>
+<text x="354.0" y="130" fill="#e6edf3" opacity="0.6" textLength="42.0">usage</text>
+<text x="404.4" y="130" fill="#e6edf3" opacity="0.6" textLength="42.0">until</text>
+<text x="454.8" y="130" fill="#e6edf3" opacity="0.6" textLength="25.2">Jan</text>
+<text x="488.4" y="130" fill="#e6edf3" opacity="0.6">3</text>
+<text x="505.2" y="130" fill="#e6edf3" opacity="0.6" textLength="16.8">at</text>
+<text x="530.4" y="130" fill="#e6edf3" opacity="0.6">4</text>
+<text x="547.2" y="130" fill="#e6edf3" opacity="0.6" textLength="16.8">pm</text>
+<text x="572.4" y="130" fill="#e6edf3" opacity="0.6" textLength="25.2">PT,</text>
+<text x="606.0" y="130" fill="#e6edf3" opacity="0.6" textLength="33.6">plus</text>
+<text x="648.0" y="130" fill="#e6edf3" opacity="0.6">a</text>
+<text x="664.8" y="130" fill="#e6edf3" opacity="0.6" textLength="42.0">limit</text>
+<text x="715.2" y="130" fill="#e6edf3" opacity="0.6" textLength="42.0">reset</text>
+<text x="765.6" y="130" fill="#e6edf3" opacity="0.6" textLength="16.8">to</text>
+<text x="790.8" y="130" fill="#e6edf3" opacity="0.6" textLength="25.2">use</text>
+<text x="824.4" y="130" fill="#e6edf3" opacity="0.6" textLength="16.8">by</text>
+<text x="849.6" y="130" fill="#e6edf3" opacity="0.6" textLength="25.2">Dec</text>
+<text x="51.6" y="149" fill="#e6edf3" opacity="0.6" textLength="16.8">24</text>
+<text x="76.8" y="149" fill="#e6edf3" opacity="0.6" textLength="16.8">at</text>
+<text x="102.0" y="149" fill="#e6edf3" opacity="0.6" textLength="117.6">clau.de/reset.</text>
+<text x="228.0" y="149" fill="#e6edf3" opacity="0.6" textLength="42.0">Usage</text>
+<text x="278.4" y="149" fill="#e6edf3" opacity="0.6" textLength="50.4">limits</text>
+<text x="337.2" y="149" fill="#e6edf3" opacity="0.6" textLength="25.2">and</text>
+<text x="370.8" y="149" fill="#e6edf3" opacity="0.6" textLength="42.0">terms</text>
+<text x="421.2" y="149" fill="#e6edf3" opacity="0.6" textLength="50.4">apply:</text>
+<text x="480.0" y="149" fill="#e6edf3" opacity="0.6" textLength="134.4">clau.de/2x-terms</text>
+<text x="34.8" y="187" fill="#e6edf3" textLength="58.8">Session</text>
+<text x="303.6" y="187" fill="#ffffff" font-weight="700">│</text>
+<text x="446.4" y="187" fill="#e6edf3" font-weight="700" textLength="25.2">34%</text>
+<text x="488.4" y="187" fill="#3fb950">▼</text>
+<text x="505.2" y="187" fill="#3fb950" textLength="16.8">16</text>
+<text x="530.4" y="187" fill="#3fb950" textLength="42.0">under</text>
+<text x="580.8" y="187" fill="#e6edf3" opacity="0.6">→</text>
+<text x="597.6" y="187" fill="#e6edf3" opacity="0.6">~</text>
+<text x="614.4" y="187" fill="#e6edf3" opacity="0.6" textLength="25.2">68%</text>
+<text x="656.4" y="187" fill="#e6edf3" textLength="50.4">resets</text>
+<text x="715.2" y="187" fill="#e6edf3" textLength="16.8">in</text>
+<text x="774.0" y="187" fill="#e6edf3" font-weight="700" textLength="16.8">2h</text>
+<text x="799.2" y="187" fill="#e6edf3" font-weight="700" textLength="25.2">30m</text>
+<text x="832.8" y="187" fill="#e6edf3" font-weight="700" textLength="25.2">00s</text>
+<text x="874.8" y="187" fill="#e6edf3" opacity="0.6" textLength="25.2">Dec</text>
+<text x="908.4" y="187" fill="#e6edf3" opacity="0.6" textLength="16.8">24</text>
+<text x="933.6" y="187" fill="#e6edf3" opacity="0.6" textLength="16.8">at</text>
+<text x="958.8" y="187" fill="#e6edf3" opacity="0.6" textLength="50.4">4:40pm</text>
+<text x="34.8" y="225" fill="#e6edf3" textLength="33.6">Week</text>
+<text x="76.8" y="225" fill="#e6edf3">·</text>
+<text x="93.6" y="225" fill="#e6edf3" textLength="25.2">all</text>
+<text x="404.4" y="225" fill="#ffffff" font-weight="700">│</text>
+<text x="446.4" y="225" fill="#e6edf3" font-weight="700" textLength="25.2">58%</text>
+<text x="488.4" y="225" fill="#3fb950">▼</text>
+<text x="505.2" y="225" fill="#3fb950" textLength="16.8">33</text>
+<text x="530.4" y="225" fill="#3fb950" textLength="42.0">under</text>
+<text x="580.8" y="225" fill="#e6edf3" opacity="0.6">→</text>
+<text x="597.6" y="225" fill="#e6edf3" opacity="0.6">~</text>
+<text x="614.4" y="225" fill="#e6edf3" opacity="0.6" textLength="25.2">64%</text>
+<text x="656.4" y="225" fill="#e6edf3" textLength="50.4">resets</text>
+<text x="715.2" y="225" fill="#e6edf3" textLength="16.8">in</text>
+<text x="765.6" y="225" fill="#e6edf3" font-weight="700" textLength="25.2">15h</text>
+<text x="799.2" y="225" fill="#e6edf3" font-weight="700" textLength="25.2">50m</text>
+<text x="832.8" y="225" fill="#e6edf3" font-weight="700" textLength="25.2">00s</text>
+<text x="874.8" y="225" fill="#e6edf3" opacity="0.6" textLength="25.2">Dec</text>
+<text x="908.4" y="225" fill="#e6edf3" opacity="0.6" textLength="16.8">25</text>
+<text x="933.6" y="225" fill="#e6edf3" opacity="0.6" textLength="16.8">at</text>
+<text x="958.8" y="225" fill="#e6edf3" opacity="0.6" textLength="25.2">6am</text>
+<text x="34.8" y="263" fill="#e6edf3" textLength="33.6">Week</text>
+<text x="76.8" y="263" fill="#e6edf3">·</text>
+<text x="93.6" y="263" fill="#e6edf3" textLength="42.0">Fable</text>
+<text x="404.4" y="263" fill="#ffffff" font-weight="700">│</text>
+<text x="446.4" y="263" fill="#e6edf3" font-weight="700" textLength="25.2">12%</text>
+<text x="488.4" y="263" fill="#3fb950">▼</text>
+<text x="505.2" y="263" fill="#3fb950" textLength="16.8">79</text>
+<text x="530.4" y="263" fill="#3fb950" textLength="42.0">under</text>
+<text x="580.8" y="263" fill="#e6edf3" opacity="0.6">→</text>
+<text x="597.6" y="263" fill="#e6edf3" opacity="0.6">~</text>
+<text x="614.4" y="263" fill="#e6edf3" opacity="0.6" textLength="25.2">13%</text>
+<text x="656.4" y="263" fill="#e6edf3" textLength="50.4">resets</text>
+<text x="715.2" y="263" fill="#e6edf3" textLength="16.8">in</text>
+<text x="765.6" y="263" fill="#e6edf3" font-weight="700" textLength="25.2">15h</text>
+<text x="799.2" y="263" fill="#e6edf3" font-weight="700" textLength="25.2">50m</text>
+<text x="832.8" y="263" fill="#e6edf3" font-weight="700" textLength="25.2">00s</text>
+<text x="874.8" y="263" fill="#e6edf3" opacity="0.6" textLength="25.2">Dec</text>
+<text x="908.4" y="263" fill="#e6edf3" opacity="0.6" textLength="16.8">25</text>
+<text x="933.6" y="263" fill="#e6edf3" opacity="0.6" textLength="16.8">at</text>
+<text x="958.8" y="263" fill="#e6edf3" opacity="0.6" textLength="25.2">6am</text>
+<text x="34.8" y="301" fill="#e6edf3" textLength="58.8">Credits</text>
+<text x="362.4" y="301" fill="#ffffff" font-weight="700">│</text>
+<text x="446.4" y="301" fill="#e6edf3" font-weight="700" textLength="25.2">25%</text>
+<text x="488.4" y="301" fill="#3fb950">▼</text>
+<text x="505.2" y="301" fill="#3fb950" textLength="16.8">51</text>
+<text x="530.4" y="301" fill="#3fb950" textLength="42.0">under</text>
+<text x="580.8" y="301" fill="#e6edf3" opacity="0.6">→</text>
+<text x="597.6" y="301" fill="#e6edf3" opacity="0.6">~</text>
+<text x="614.4" y="301" fill="#e6edf3" opacity="0.6" textLength="25.2">33%</text>
+<text x="656.4" y="301" fill="#e6edf3" font-weight="700" textLength="50.4">$12.50</text>
+<text x="715.2" y="301" fill="#e6edf3">/</text>
+<text x="732.0" y="301" fill="#e6edf3" textLength="50.4">$50.00</text>
+<text x="799.2" y="301" fill="#e6edf3" opacity="0.6" textLength="50.4">resets</text>
+<text x="858.0" y="301" fill="#e6edf3" opacity="0.6" textLength="25.2">Jan</text>
+<text x="891.6" y="301" fill="#e6edf3" opacity="0.6">1</text>
+<text x="908.4" y="301" fill="#e6edf3" opacity="0.6">·</text>
+<text x="925.2" y="301" fill="#e6edf3" opacity="0.6" textLength="16.8">as</text>
+<text x="950.4" y="301" fill="#e6edf3" opacity="0.6" textLength="16.8">of</text>
+<text x="975.6" y="301" fill="#e6edf3" opacity="0.6" textLength="42.0">14:05</text>
+<text x="34.8" y="339" fill="#58a6ff" textLength="33.6">Last</text>
+<text x="76.8" y="339" fill="#58a6ff" textLength="25.2">24h</text>
+<text x="118.8" y="339" fill="#e6edf3" opacity="0.6" textLength="25.2">120</text>
+<text x="152.4" y="339" fill="#e6edf3" opacity="0.6" textLength="67.2">requests</text>
+<text x="228.0" y="339" fill="#e6edf3" opacity="0.6">·</text>
+<text x="244.8" y="339" fill="#e6edf3" opacity="0.6">6</text>
+<text x="261.6" y="339" fill="#e6edf3" opacity="0.6" textLength="67.2">sessions</text>
+<text x="60.0" y="358" fill="#e6edf3" textLength="25.2">64%</text>
+<text x="102.0" y="358" fill="#e6edf3" textLength="42.0">Start</text>
+<text x="152.4" y="358" fill="#e6edf3" textLength="42.0">fresh</text>
+<text x="202.8" y="358" fill="#e6edf3" textLength="33.6">when</text>
+<text x="244.8" y="358" fill="#e6edf3" textLength="25.2">you</text>
+<text x="278.4" y="358" fill="#e6edf3" textLength="50.4">switch</text>
+<text x="337.2" y="358" fill="#e6edf3" textLength="42.0">tasks</text>
+<text x="60.0" y="377" fill="#e6edf3" textLength="25.2">36%</text>
+<text x="102.0" y="377" fill="#e6edf3" textLength="42.0">Check</text>
+<text x="152.4" y="377" fill="#e6edf3" textLength="42.0">which</text>
+<text x="202.8" y="377" fill="#e6edf3" textLength="50.4">models</text>
+<text x="261.6" y="377" fill="#e6edf3" textLength="33.6">your</text>
+<text x="303.6" y="377" fill="#e6edf3" textLength="75.6">subagents</text>
+<text x="387.6" y="377" fill="#e6edf3" textLength="25.2">use</text>
+<text x="68.4" y="396" fill="#e6edf3" textLength="16.8">4%</text>
+<text x="102.0" y="396" fill="#e6edf3" textLength="33.6">Turn</text>
+<text x="144.0" y="396" fill="#e6edf3" textLength="25.2">off</text>
+<text x="177.6" y="396" fill="#e6edf3" textLength="25.2">MCP</text>
+<text x="211.2" y="396" fill="#e6edf3" textLength="58.8">servers</text>
+<text x="278.4" y="396" fill="#e6edf3" textLength="25.2">you</text>
+<text x="312.0" y="396" fill="#e6edf3" textLength="42.0">don&#x27;t</text>
+<text x="362.4" y="396" fill="#e6edf3" textLength="25.2">use</text>
+<text x="34.8" y="434" fill="#58a6ff" textLength="33.6">Last</text>
+<text x="76.8" y="434" fill="#58a6ff" textLength="16.8">7d</text>
+<text x="110.4" y="434" fill="#e6edf3" opacity="0.6" textLength="33.6">2400</text>
+<text x="152.4" y="434" fill="#e6edf3" opacity="0.6" textLength="67.2">requests</text>
+<text x="228.0" y="434" fill="#e6edf3" opacity="0.6">·</text>
+<text x="244.8" y="434" fill="#e6edf3" opacity="0.6" textLength="16.8">40</text>
+<text x="270.0" y="434" fill="#e6edf3" opacity="0.6" textLength="67.2">sessions</text>
+<text x="60.0" y="453" fill="#e6edf3" textLength="25.2">68%</text>
+<text x="102.0" y="453" fill="#e6edf3" textLength="42.0">Start</text>
+<text x="152.4" y="453" fill="#e6edf3" textLength="42.0">fresh</text>
+<text x="202.8" y="453" fill="#e6edf3" textLength="33.6">when</text>
+<text x="244.8" y="453" fill="#e6edf3" textLength="25.2">you</text>
+<text x="278.4" y="453" fill="#e6edf3" textLength="50.4">switch</text>
+<text x="337.2" y="453" fill="#e6edf3" textLength="42.0">tasks</text>
+<text x="51.6" y="472" fill="#e6edf3" textLength="33.6">100%</text>
+<text x="102.0" y="472" fill="#e6edf3" textLength="42.0">Check</text>
+<text x="152.4" y="472" fill="#e6edf3" textLength="42.0">which</text>
+<text x="202.8" y="472" fill="#e6edf3" textLength="42.0">model</text>
+<text x="253.2" y="472" fill="#e6edf3" textLength="142.8">&quot;general-purpose&quot;</text>
+<text x="404.4" y="472" fill="#e6edf3" textLength="75.6">subagents</text>
+<text x="488.4" y="472" fill="#e6edf3" textLength="25.2">use</text>
+</g>
+</svg>

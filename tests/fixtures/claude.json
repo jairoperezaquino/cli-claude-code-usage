@@ -1,0 +1,114 @@
+{
+ "numStartups": 3,
+ "cachedGrowthBookFeatures": {
+  "zz_first": {
+   "from": "2026-12-21T19:00:00Z",
+   "to": "2027-01-04T00:00:00Z",
+   "label": "2x",
+   "notice": "**2x usage and a free reset**\nAs a holiday gift, you get up to 2x usage until Jan 3 at 4 pm PT, plus a limit reset to use by Dec 24 at `clau.de/reset`. Usage limits and terms apply: `clau.de/2x-terms`"
+  },
+  "aa_second": {
+   "from": "2026-12-20T00:00:00+00:00",
+   "to": "2026-12-30T00:00:00+00:00",
+   "notice": "Extra limits for well-known long-running tasks"
+  },
+  "expired": {
+   "from": "2026-01-01T00:00:00Z",
+   "to": "2026-02-01T00:00:00Z",
+   "notice": "2x usage"
+  },
+  "unrelated": {
+   "from": "2026-12-01T00:00:00Z",
+   "to": "2027-02-01T00:00:00Z",
+   "notice": "New theme"
+  },
+  "no_zone": {
+   "from": "2026-12-01T00:00:00",
+   "to": "2027-02-01T00:00:00",
+   "notice": "usage"
+  },
+  "bad_date": {
+   "from": "soon",
+   "to": "later",
+   "notice": "usage"
+  },
+  "wrong_types": {
+   "from": 1,
+   "to": [],
+   "notice": {
+    "usage": true
+   }
+  },
+  "missing": {
+   "notice": "usage"
+  },
+  "flag": true,
+  "n": 3,
+  "nul": null,
+  "list": [
+   1
+  ],
+  "tengu_rate_limit_promo_notices": [
+   {
+    "bar": "seven_day",
+    "text": "Up to 2x usage"
+   }
+  ]
+ },
+ "cachedUsageUtilization": {
+  "fetchedAtMs": 1798124219489,
+  "accountUuid": "00000000-0000-0000-0000-000000000000",
+  "utilization": {
+   "five_hour": {
+    "utilization": 34,
+    "resets_at": "2026-12-24T19:40:00+00:00"
+   },
+   "seven_day": {
+    "utilization": 58,
+    "resets_at": "2026-12-25T09:00:00+00:00"
+   },
+   "seven_day_opus": null,
+   "extra_usage": {
+    "is_enabled": true,
+    "monthly_limit": 5000,
+    "used_credits": 1250,
+    "utilization": 25,
+    "currency": "USD",
+    "decimal_places": 2,
+    "disabled_reason": null
+   },
+   "limits": [
+    {
+     "kind": "session",
+     "group": "session",
+     "percent": 34,
+     "resets_at": "2026-12-24T19:39:59.913241+00:00",
+     "scope": null,
+     "is_active": false
+    },
+    {
+     "kind": "weekly_all",
+     "group": "weekly",
+     "percent": 58,
+     "resets_at": "2026-12-25T09:00:00+00:00",
+     "scope": null,
+     "is_active": true
+    },
+    {
+     "kind": "weekly_scoped",
+     "group": "weekly",
+     "percent": 12,
+     "resets_at": "2026-12-25T09:00:00+00:00",
+     "scope": {
+      "model": {
+       "id": null,
+       "display_name": "Fable"
+      },
+      "surface": null
+     },
+     "is_active": false
+    }
+   ]
+  }
+ }
+}

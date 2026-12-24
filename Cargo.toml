@@ -1,0 +1,23 @@
+[package]
+name = "cmux-usage"
+version = "0.1.0"
+edition = "2024"
+description = "Claude usage dashboard for a cmux tab"
+repository = "https://github.com/jairoperezaquino/cmux-claude-code-usage"
+publish = false
+
+[dependencies]
+# termios, poll and signals
+libc = "0.2"
+# named time zones and daylight saving, read from the zone data macOS already ships
+jiff = { version = "1", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo"] }
+# reads two keys of the 450 KB ~/.claude.json without building the rest in memory; no derive macros
+serde = { version = "1", default-features = false, features = ["std"] }
+serde_json = { version = "1", features = ["raw_value"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort" # the panic hook restores the terminal first
+strip = true
