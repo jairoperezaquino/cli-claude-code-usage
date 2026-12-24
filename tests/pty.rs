@@ -6,7 +6,7 @@ use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, ExitStatus};
+use std::process::{Child, Command, ExitStatus, Stdio};
 use std::time::{Duration, Instant};
 
 const APP: &str = env!("CARGO_BIN_EXE_cmux-usage");
@@ -224,6 +224,17 @@ fn closed_tab_ends_the_program() {
         assert!(start.elapsed() < Duration::from_secs(5), "still running after the tab closed");
         std::thread::sleep(Duration::from_millis(20));
     }
+}
+
+#[test]
+fn an_error_with_nowhere_to_print_it_is_not_a_crash() {
+    // as when the tab closes while the app is drawing
+    let (reader, writer) = std::io::pipe().unwrap();
+    drop(reader);
+    let mut cmd = Command::new(APP);
+    cmd.env("HOME", "/nonexistent").env("CMUX_USAGE_TEST_BIN", "/nonexistent");
+    let status = cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(writer).status().unwrap();
+    assert_eq!((status.code(), status.signal()), (Some(1), None));
 }
 
 #[test]

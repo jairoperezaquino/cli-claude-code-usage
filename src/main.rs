@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 use std::fs;
+use std::io::Write;
 use std::process::ExitCode;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread;
@@ -140,10 +141,7 @@ fn main() -> ExitCode {
                     println!("The reset question is showing in the Usage tab. Only the user can answer it.");
                     ExitCode::SUCCESS
                 }
-                Err(e) => {
-                    eprintln!("cmux-usage: {e}");
-                    ExitCode::FAILURE
-                }
+                Err(e) => fail(&e),
             };
         }
         _ => {
@@ -153,8 +151,11 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     }
-    run().unwrap_or_else(|e| {
-        eprintln!("cmux-usage: {e}");
-        ExitCode::FAILURE
-    })
+    run().unwrap_or_else(|e| fail(&e.to_string()))
+}
+
+/// Not `eprintln!`, which panics when the tab was closed and there is nowhere left to print.
+fn fail(error: &str) -> ExitCode {
+    let _ = writeln!(std::io::stderr(), "cmux-usage: {error}");
+    ExitCode::FAILURE
 }
