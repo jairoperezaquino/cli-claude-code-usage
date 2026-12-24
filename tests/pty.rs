@@ -132,6 +132,17 @@ impl App {
         self.tty.write_all(bytes.as_bytes()).unwrap();
     }
 
+    /// Waits until the app has taken everything sent so far.
+    fn wait_until_read(&self) {
+        let start = Instant::now();
+        let mut unread: libc::c_int = 1;
+        while unread > 0 {
+            assert!(start.elapsed() < Duration::from_secs(30), "input is never read");
+            std::thread::yield_now();
+            assert_eq!(unsafe { libc::ioctl(self.slave.as_raw_fd(), libc::FIONREAD, &mut unread) }, 0);
+        }
+    }
+
     fn signal(&self, signal: i32) {
         unsafe { libc::kill(self.child.id() as i32, signal) };
     }
@@ -291,18 +302,21 @@ fn a_click_split_across_two_reads_still_counts() {
     app.ready();
     let button = "\x1b[<0;36;2M";
     for cut in [1, 2, 6, 9] {
-        // the pause must split the read but stay within the app's patience, so allow for a busy machine
+        // the rest must come soon after the app has read the start, so allow for a busy machine
+        let mut gaps = vec![];
         let opened = (0..5).any(|_| {
             app.send(&button[..cut]);
-            std::thread::sleep(Duration::from_millis(15));
+            app.wait_until_read();
+            let start = Instant::now();
             app.send(&button[cut..]);
+            gaps.push(start.elapsed());
             let start = Instant::now();
             while start.elapsed() < Duration::from_secs(1) && !app.seen.contains("Are you sure") {
                 app.read();
             }
             app.seen.contains("Are you sure")
         });
-        assert!(opened, "lost when split after {cut} bytes");
+        assert!(opened, "lost when split after {cut} bytes, sent {gaps:?} apart");
         app.wait_for("Are you sure");
         app.send("\x1b"); // Esc on its own is still a no
         app.wait_for("\x1b[J");
