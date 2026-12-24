@@ -54,7 +54,7 @@ impl App {
         // each stand-in logs its arguments
         let log = |n: &str| format!("echo \"{n} $*\" >> '{}/calls'", dir.display());
         script(&dir, "claude", &format!("{}\ncat '{fixtures}/usage.txt'", log("claude")));
-        script(&dir, "cmux", &log("cmux"));
+        script(&dir, "open", &log("open"));
         script(
             &dir,
             "security",
@@ -280,8 +280,8 @@ fn failures_are_shown_and_do_not_stop_it() {
 }
 
 #[test]
-fn only_yes_opens_the_reset_tab() {
-    let mut app = App::start("reset", |dir| fs::create_dir(dir.join("scratch")).unwrap());
+fn only_yes_opens_the_usage_page() {
+    let mut app = App::start("reset", |_| {});
     app.ready();
     let button = "\x1b[<0;36;2M";
     app.send("y"); // no question yet
@@ -291,18 +291,14 @@ fn only_yes_opens_the_reset_tab() {
     app.wait_for("\x1b[J");
     app.send(button);
     app.wait_for("Are you sure");
-    assert_eq!(app.calls("cmux"), Vec::<String>::new());
+    assert_eq!(app.calls("open"), Vec::<String>::new());
     app.send("y");
     let start = Instant::now();
-    while app.calls("cmux").is_empty() {
+    while app.calls("open").is_empty() {
         app.read();
         assert!(start.elapsed() < Duration::from_secs(5));
     }
-    let expected = format!(
-        "cmux new-surface --working-directory {}/scratch --command claude /limit-reset --focus true",
-        app.dir.display()
-    );
-    assert_eq!(app.calls("cmux"), [expected]);
+    assert_eq!(app.calls("open"), ["open https://claude.ai/settings/usage"]);
     // the app never runs the reset itself
     assert!(app.calls("claude").iter().all(|c| c.ends_with(" /usage")), "{:?}", app.calls("claude"));
 }
@@ -382,5 +378,5 @@ fn an_agent_can_ask_but_not_answer() {
     std::thread::sleep(Duration::from_millis(300));
     app.send("n");
     app.wait_for("\x1b[J"); // still open until now
-    assert_eq!(app.calls("cmux"), Vec::<String>::new());
+    assert_eq!(app.calls("open"), Vec::<String>::new());
 }

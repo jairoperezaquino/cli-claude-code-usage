@@ -180,7 +180,7 @@ pub fn render(s: &State, now: &ZonedDateTime, cols: usize) -> Vec<Line> {
         out.extend([question(asker), blank()]);
     }
     if let Some(e) = &s.reset.error {
-        out.extend([error_line("couldn't open /limit-reset:", e).into(), blank()]);
+        out.extend([error_line("couldn't open the usage page:", e).into(), blank()]);
     }
     if let Some(e) = &s.claude_err {
         out.extend([error_line("refresh failed:", e).into(), blank()]);

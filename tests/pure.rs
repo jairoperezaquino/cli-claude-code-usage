@@ -397,7 +397,7 @@ fn reset_question_flow() {
     }
     // a failure to open is shown, and cleared by asking again
     ui.state.apply(Event::ResetOpened(Err("no socket".into())), &noon());
-    ui.find("couldn't open /limit-reset: no socket");
+    ui.find("couldn't open the usage page: no socket");
     ui.click(button);
     assert_eq!(ui.state.reset.error, None);
 }

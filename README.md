@@ -11,8 +11,8 @@ used, whether you are ahead of the clock, when each limit resets, and what is us
   are 16 points behind an even burn and heading for about 68% by the reset.
 - **Light enough to leave open all day.** About 2 MB of memory, a few milliseconds to start, and it sleeps
   between one-second ticks, writing only the lines that changed.
-- **Careful with resets.** "Use a reset" asks first, then opens Claude Code's own command in a new tab. The
-  dashboard never uses one itself.
+- **Careful with resets.** "Use a reset" asks first, then opens your usage page on claude.ai, where you can
+  use one. The dashboard never uses one itself.
 
 > Unofficial, and not affiliated with Anthropic or cmux. It reads data that Claude Code keeps for its own use
 > and an API that isn't documented, so an update to either can break it.
@@ -58,8 +58,8 @@ Add this to `commands` in `~/.config/cmux/cmux.json`, then run "Usage" from the 
 | Ctrl-C | quit |
 
 `cmux-usage ask-reset` lets a script or an agent open that question in the running dashboard, with a cmux
-notification. It can't answer it: for a question opened this way `y` is ignored and **Yes** takes a mouse
-click. This guards the dashboard only. Anything that can run `cmux` can still open a tab of its own.
+notification. For a question opened this way `y` is ignored and **Yes** takes a click, so a stray key can't
+answer it. A program can still send a click as text with `cmux send`, but all Yes does is open the web page.
 
 ## Where the numbers come from
 

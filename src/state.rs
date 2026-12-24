@@ -14,7 +14,7 @@ pub enum Event {
     /// Output of `claude -p /usage`.
     Claude(Result<String, String>),
     JobDone,
-    /// The tab running Claude Code's own reset command opened, or why it didn't.
+    /// The page where a reset can be used opened, or why it didn't.
     ResetOpened(Result<(), String>),
 }
 

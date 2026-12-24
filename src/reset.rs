@@ -1,5 +1,5 @@
-//! The "Are you sure?" question before a reset. Only an explicit yes goes on, and only to open Claude
-//! Code's own command in a new tab.
+//! The "Are you sure?" question before a reset. Only an explicit yes goes on, and only to open
+//! the page on claude.ai where a reset can be used.
 
 use crate::input::{Button, Input};
 
@@ -21,7 +21,7 @@ pub enum Action {
 pub struct Reset {
     /// Who opened the question, while it is showing.
     pub asked_by: Option<Asker>,
-    /// Why the tab didn't open the last time.
+    /// Why the page didn't open the last time.
     pub error: Option<String>,
 }
 
@@ -48,8 +48,8 @@ impl Reset {
             self.asked_by = None;
             return Action::None;
         }
-        // an agent can type into the tab with `cmux send` but can't click, so its own question
-        // takes a click
+        // a stray key typed by an agent must not answer its own question. This doesn't stop one that
+        // sends a click as text, but all it gets is an open web page
         let key_yes = asker == Asker::User && matches!(input.key, Some('y' | 'Y'));
         if input.clicked(Button::Yes) || key_yes {
             self.asked_by = None;
