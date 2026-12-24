@@ -9,50 +9,37 @@ use crate::reset::Asker;
 use crate::schedule::REFRESH;
 use crate::screen::Line;
 use crate::state::State;
+use crate::style::*;
 use crate::wrap::wrap;
-
-const DIM: &str = "\x1b[2m";
-const BOLD: &str = "\x1b[1m";
-const RESET: &str = "\x1b[0m";
-const GREEN: &str = "\x1b[32m";
-const YELLOW: &str = "\x1b[33m";
-const RED: &str = "\x1b[31m";
-const BLUE: &str = "\x1b[34m";
-const WHITE: &str = "\x1b[97m";
-const BLACK: &str = "\x1b[30m";
-const GREEN_BG: &str = "\x1b[42m";
-const YELLOW_BG: &str = "\x1b[43m";
-const RED_BG: &str = "\x1b[41m";
-const TRACK_BG: &str = "\x1b[48;5;238m";
 
 /// A solid bar painted with background colour. `mark`, the fraction of the window elapsed, is a
 /// thin white line inside its cell, like the time marker in Claude Code's own panel.
 pub fn bar(pct: f64, width: usize, mark: Option<f64>) -> String {
     let fill = if pct < 50.0 {
-        GREEN_BG
+        BAR_GREEN
     } else if pct < 80.0 {
-        YELLOW_BG
+        BAR_YELLOW
     } else {
-        RED_BG
+        BAR_RED
     };
     let filled = ((width as f64 * pct / 100.0).round_ties_even().max(0.0) as usize).min(width);
     let at = mark.map(|m| ((width as f64 * m) as usize).min(width - 1));
     let mut out = String::new();
-    let mut last = "";
+    let mut last = RESET;
     for i in 0..width {
-        let bg = if i < filled { fill } else { TRACK_BG };
+        let bg = if i < filled { fill } else { BAR_EMPTY };
         if bg != last {
-            out.push_str(bg);
+            out += &bg.to_string();
             last = bg;
         }
         if at == Some(i) {
-            out.push_str(&format!("{WHITE}{BOLD}│{RESET}"));
-            last = "";
+            out += &BAR_MARK.paint('│');
+            last = RESET;
         } else {
             out.push(' ');
         }
     }
-    out + RESET
+    out + &RESET.to_string()
 }
 
 /// Usage against an even burn: points over/under the clock, and where that rate ends up.
@@ -73,10 +60,10 @@ pub fn pace(pct: f64, frac: Option<f64>) -> String {
         RED
     };
     let tail = match projected {
-        Some(p) => format!(" {DIM}→ ~{p:>3.0}%{RESET}"),
+        Some(p) => format!(" {}", DIM.paint(format!("→ ~{p:>3.0}%"))),
         None => " ".repeat(8),
     };
-    format!("{color}{arrow}{:>3.0} {word:<5}{RESET}{tail}", delta.abs())
+    color.paint(format!("{arrow}{:>3.0} {word:<5}", delta.abs())) + &tail
 }
 
 /// "week (all models)" -> "Week · all"
@@ -110,46 +97,75 @@ fn hour_minute(at: Timestamp, zone: &TimeZone) -> String {
 fn limit_line(l: &Limit, now: Timestamp, width: usize, show_date: bool) -> String {
     let frac = clock::elapsed(&l.name, l.at, now);
     let tail = match l.at {
-        None => format!("{DIM}resets {}{RESET}", l.resets),
+        None => DIM.paint(format!("resets {}", l.resets)),
         Some(at) => {
             let left = match clock::countdown(at, now) {
-                Some(left) => format!("resets in {BOLD}{left}{RESET}"),
-                None => format!("{GREEN}resetting…{RESET}"),
+                Some(left) => format!("resets in {}", BOLD.paint(left)),
+                None => GREEN.paint("resetting…"),
             };
-            let date = if show_date { format!("  {DIM}{}{RESET}", l.resets) } else { String::new() };
+            let date = if show_date { format!("  {}", DIM.paint(&l.resets)) } else { String::new() };
             left + &date
         }
     };
-    let pct = l.pct as f64;
-    format!(
-        "  {:<16} {} {BOLD}{:>3}%{RESET}  {}  {tail}",
-        label(&l.name),
-        bar(pct, width, frac),
-        l.pct,
-        pace(pct, frac)
-    )
+    bar_line(&label(&l.name), l.pct as f64, frac, width) + &tail
 }
 
 fn credits_line(c: &Credits, s: &State, now: &ZonedDateTime, width: usize) -> String {
     let (frac, resets) = clock::month_progress(now);
     let sym = if c.currency == "USD" { "$".to_string() } else { format!("{} ", c.currency) };
+    let used = BOLD.paint(format!("{sym}{}", money(c.used)));
+    let limit = format!("{sym}{}", money(c.limit));
+    let month = MONTHS[resets.month() as usize - 1];
     let as_of = s.credits_at.map(|at| hour_minute(at, now.time_zone())).unwrap_or_default();
+    let dates = DIM.paint(format!("resets {month} {} · as of {as_of}", resets.day()));
     let stale = match &s.credits_err {
-        Some(e) => format!("  {YELLOW}stale ({e}){RESET}"),
+        Some(e) => format!("  {}", YELLOW.paint(format!("stale ({e})"))),
         None => String::new(),
     };
-    format!(
-        "  {:<16} {} {BOLD}{:>3}%{RESET}  {}  {BOLD}{sym}{}{RESET} / {sym}{}  \
-         {DIM}resets {} {} · as of {as_of}{RESET}{stale}",
-        "Credits",
-        bar(c.pct, width, Some(frac)),
-        c.pct as i64,
-        pace(c.pct, Some(frac)),
-        money(c.used),
-        money(c.limit),
-        MONTHS[resets.month() as usize - 1],
-        resets.day(),
-    )
+    bar_line("Credits", c.pct, Some(frac), width) + &format!("{used} / {limit}  {dates}{stale}")
+}
+
+/// What limits and credits have in common: name, bar, percent and pace.
+fn bar_line(name: &str, pct: f64, frac: Option<f64>, width: usize) -> String {
+    let percent = BOLD.paint(format!("{:>3}%", pct as i64));
+    format!("  {name:<16} {} {percent}  {}  ", bar(pct, width, frac), pace(pct, frac))
+}
+
+fn header(s: &State, zone: &TimeZone) -> Line {
+    let refresh = if s.schedule.busy() {
+        BUTTON_BUSY.paint(" ↻ Refreshing… ") // same width, so that nothing moves
+    } else {
+        BUTTON.paint(" ↻ Refresh now ")
+    };
+    let status = match s.limits_at {
+        Some(at) => {
+            format!("updated {}:{:02}", hour_minute(at, zone), at.to_zoned_datetime(zone.clone()).second())
+        }
+        None => "loading…".to_string(),
+    };
+    Line::from(BOLD.paint("  Claude usage   "))
+        .button(&refresh, Button::Refresh)
+        .text("  ")
+        .button(&BUTTON.paint(" ⟲ Use a reset "), Button::Reset)
+        .text("   ")
+        .text(&DIM.paint(format!("{status} · every {} min · or press r", REFRESH / 60)))
+}
+
+fn question(asker: Asker) -> Line {
+    let hint = match asker {
+        Asker::User => "or press y / n",
+        Asker::Agent => "asked by an agent · click Yes, or press n",
+    };
+    Line::from(NOTICE.paint("  Are you sure you want to use a reset?   "))
+        .button(&BUTTON_YES.paint(" Yes, use it "), Button::Yes)
+        .text("  ")
+        .button(&BUTTON.paint(" No, keep it "), Button::No)
+        .text("   ")
+        .text(&DIM.paint(hint))
+}
+
+fn error_line(what: &str, error: &str) -> String {
+    format!("  {} {}", RED.paint(what), DIM.paint(error))
 }
 
 pub fn render(s: &State, now: &ZonedDateTime, cols: usize) -> Vec<Line> {
@@ -157,76 +173,47 @@ pub fn render(s: &State, now: &ZonedDateTime, cols: usize) -> Vec<Line> {
     // everything but the bar takes ~92 columns; on a narrow tab drop the dim reset date first
     let show_date = cols >= 92 + 20;
     let width = cols.saturating_sub(if show_date { 92 } else { 72 }).clamp(12, 40);
+    let blank = Line::default;
 
-    let status = match s.limits_at {
-        Some(at) => {
-            let t = at.to_zoned_datetime(zone.clone());
-            format!("updated {}:{:02}", hour_minute(at, zone), t.second())
-        }
-        None => "loading…".to_string(),
-    };
-    let refresh = if s.schedule.busy() {
-        format!("{TRACK_BG}{DIM} ↻ Refreshing… {RESET}")
-    } else {
-        format!("{TRACK_BG}{WHITE}{BOLD} ↻ Refresh now {RESET}")
-    };
-    let use_reset = format!("{TRACK_BG}{WHITE}{BOLD} ⟲ Use a reset {RESET}");
-    let status = format!("   {DIM}{status} · every {} min · or press r{RESET}", REFRESH / 60);
-    let header = Line::from(format!("{BOLD}  Claude usage   {RESET}"))
-        .button(&refresh, Button::Refresh)
-        .text("  ")
-        .button(&use_reset, Button::Reset)
-        .text(&status);
-    let mut out = vec![Line::default(), header, Line::default()];
-    let mut block = |line: Line| out.extend([line, Line::default()]);
+    let mut out = vec![blank(), header(s, zone), blank()];
     if let Some(asker) = s.reset.asked_by {
-        let hint = match asker {
-            Asker::User => "or press y / n",
-            Asker::Agent => "asked by an agent · click Yes, or press n",
-        };
-        block(
-            Line::from(format!("{YELLOW}{BOLD}  Are you sure you want to use a reset?   {RESET}"))
-                .button(&format!("{YELLOW_BG}{BLACK}{BOLD} Yes, use it {RESET}"), Button::Yes)
-                .text("  ")
-                .button(&format!("{TRACK_BG}{WHITE}{BOLD} No, keep it {RESET}"), Button::No)
-                .text(&format!("   {DIM}{hint}{RESET}")),
-        );
+        out.extend([question(asker), blank()]);
     }
     if let Some(e) = &s.reset.error {
-        block(format!("  {RED}couldn't open /limit-reset:{RESET} {DIM}{e}{RESET}").into());
+        out.extend([error_line("couldn't open /limit-reset:", e).into(), blank()]);
     }
     if let Some(e) = &s.claude_err {
-        block(format!("  {RED}refresh failed:{RESET} {DIM}{e}{RESET}").into());
+        out.extend([error_line("refresh failed:", e).into(), blank()]);
     }
 
     for offer in &s.offers {
-        out.push(format!("  {YELLOW}{BOLD}★ {}{RESET}", offer.title).into());
+        out.push(format!("  {}", NOTICE.paint(format!("★ {}", offer.title))).into());
         let text = wrap(&offer.text, cols.saturating_sub(6).clamp(20, 100));
-        out.extend(text.iter().map(|l| format!("    {DIM}{l}{RESET}").into()));
+        out.extend(text.iter().map(|l| format!("    {}", DIM.paint(l)).into()));
     }
     if !s.offers.is_empty() {
-        out.push(Line::default());
+        out.push(blank());
     }
 
-    for limit in &s.limits {
-        if out.last().is_some_and(|l| !l.text.is_empty()) {
-            out.push(Line::default());
+    for (i, limit) in s.limits.iter().enumerate() {
+        if i > 0 {
+            out.push(blank());
         }
         out.push(limit_line(limit, now.timestamp(), width, show_date).into());
     }
 
     if let Some(c) = &s.credits {
-        out.extend([Line::default(), credits_line(c, s, now, width).into()]);
+        out.extend([blank(), credits_line(c, s, now, width).into()]);
     } else if let Some(e) = &s.credits_err {
         let e: String = e.chars().take(60).collect();
         let retry = hour_minute(s.schedule.api_wait().0, zone);
-        let line = format!("  {:<16} {DIM}unavailable ({e}) · retry {retry}{RESET}", "Credits");
-        out.extend([Line::default(), line.into()]);
+        let text = DIM.paint(format!("unavailable ({e}) · retry {retry}"));
+        out.extend([blank(), format!("  {:<16} {text}", "Credits").into()]);
     }
 
     for section in &s.sections {
-        out.push(Line::default());
-        out.push(format!("  {BLUE}{}{RESET}  {DIM}{}{RESET}", section.title, section.detail).into());
+        out.push(blank());
+        out.push(format!("  {}  {}", BLUE.paint(&section.title), DIM.paint(&section.detail)).into());
         out.extend(section.reasons.iter().map(|(pct, text)| format!("    {pct:>3}%  {text}").into()));
     }
     out

@@ -11,5 +11,6 @@ pub mod reset;
 pub mod schedule;
 pub mod screen;
 pub mod state;
+pub mod style;
 pub mod term;
 pub mod wrap;
