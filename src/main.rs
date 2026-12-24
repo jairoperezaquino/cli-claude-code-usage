@@ -74,11 +74,7 @@ impl App {
     }
 
     fn on_input(&mut self, bytes: &[u8]) {
-        let asking = self.state.reset.asked_by.is_some();
-        let input = Input::parse(bytes, |row, col| {
-            let (line, col) = self.screen.locate(row, col)?;
-            render::button_at(line, col, asking)
-        });
+        let input = Input::parse(bytes, |row, col| self.screen.button_at(row, col));
         if self.state.on_input(&input) == Action::OpenReset {
             self.spawn(|send| send(Event::ResetOpened(fetch::open_reset_tab())));
         }

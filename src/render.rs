@@ -7,6 +7,7 @@ use crate::input::Button;
 use crate::parse::{Credits, Limit};
 use crate::reset::Asker;
 use crate::schedule::REFRESH;
+use crate::screen::Line;
 use crate::state::State;
 use crate::wrap::wrap;
 
@@ -23,38 +24,6 @@ const GREEN_BG: &str = "\x1b[42m";
 const YELLOW_BG: &str = "\x1b[43m";
 const RED_BG: &str = "\x1b[41m";
 const TRACK_BG: &str = "\x1b[48;5;238m";
-
-const TITLE: &str = "  Claude usage   ";
-const REFRESH_NOW: &str = " ↻ Refresh now ";
-const REFRESHING: &str = " ↻ Refreshing… "; // same width
-const USE_RESET: &str = " ⟲ Use a reset ";
-const ASK: &str = "  Are you sure you want to use a reset?   ";
-const YES: &str = " Yes, use it ";
-const NO: &str = " No, keep it ";
-const HEADER_LINE: usize = 1;
-const ASK_LINE: usize = 3;
-
-/// The button at a line and 1-based column, as laid out by `render`.
-pub fn button_at(line: usize, col: usize, asking: bool) -> Option<Button> {
-    // each pair of buttons has a two-column gap
-    let pair = |lead: &str, a: (&str, Button), b: (&str, Button)| {
-        let a_start = lead.chars().count() + 1;
-        let b_start = a_start + a.0.chars().count() + 2;
-        let within = |start: usize, text: &str| (start..start + text.chars().count()).contains(&col);
-        if within(a_start, a.0) {
-            Some(a.1)
-        } else if within(b_start, b.0) {
-            Some(b.1)
-        } else {
-            None
-        }
-    };
-    match line {
-        HEADER_LINE => pair(TITLE, (REFRESH_NOW, Button::Refresh), (USE_RESET, Button::Reset)),
-        ASK_LINE if asking => pair(ASK, (YES, Button::Yes), (NO, Button::No)),
-        _ => None,
-    }
-}
 
 /// A solid bar painted with background colour. `mark`, the fraction of the window elapsed, is a
 /// thin white line inside its cell, like the time marker in Claude Code's own panel.
@@ -183,7 +152,7 @@ fn credits_line(c: &Credits, s: &State, now: &ZonedDateTime, width: usize) -> St
     )
 }
 
-pub fn render(s: &State, now: &ZonedDateTime, cols: usize) -> Vec<String> {
+pub fn render(s: &State, now: &ZonedDateTime, cols: usize) -> Vec<Line> {
     let zone = now.time_zone();
     // everything but the bar takes ~92 columns; on a narrow tab drop the dim reset date first
     let show_date = cols >= 92 + 20;
@@ -197,66 +166,68 @@ pub fn render(s: &State, now: &ZonedDateTime, cols: usize) -> Vec<String> {
         None => "loading…".to_string(),
     };
     let refresh = if s.schedule.busy() {
-        format!("{TRACK_BG}{DIM}{REFRESHING}{RESET}")
+        format!("{TRACK_BG}{DIM} ↻ Refreshing… {RESET}")
     } else {
-        format!("{TRACK_BG}{WHITE}{BOLD}{REFRESH_NOW}{RESET}")
+        format!("{TRACK_BG}{WHITE}{BOLD} ↻ Refresh now {RESET}")
     };
-    let mut out = vec![
-        String::new(),
-        format!(
-            "{BOLD}{TITLE}{RESET}{refresh}  {TRACK_BG}{WHITE}{BOLD}{USE_RESET}{RESET}   \
-             {DIM}{status} · every {} min · or press r{RESET}",
-            REFRESH / 60
-        ),
-        String::new(),
-    ];
-    let mut block = |line: String| out.extend([line, String::new()]);
+    let use_reset = format!("{TRACK_BG}{WHITE}{BOLD} ⟲ Use a reset {RESET}");
+    let status = format!("   {DIM}{status} · every {} min · or press r{RESET}", REFRESH / 60);
+    let header = Line::from(format!("{BOLD}  Claude usage   {RESET}"))
+        .button(&refresh, Button::Refresh)
+        .text("  ")
+        .button(&use_reset, Button::Reset)
+        .text(&status);
+    let mut out = vec![Line::default(), header, Line::default()];
+    let mut block = |line: Line| out.extend([line, Line::default()]);
     if let Some(asker) = s.reset.asked_by {
         let hint = match asker {
             Asker::User => "or press y / n",
             Asker::Agent => "asked by an agent · click Yes, or press n",
         };
-        block(format!(
-            "{YELLOW}{BOLD}{ASK}{RESET}{YELLOW_BG}{BLACK}{BOLD}{YES}{RESET}  \
-             {TRACK_BG}{WHITE}{BOLD}{NO}{RESET}   {DIM}{hint}{RESET}"
-        ));
+        block(
+            Line::from(format!("{YELLOW}{BOLD}  Are you sure you want to use a reset?   {RESET}"))
+                .button(&format!("{YELLOW_BG}{BLACK}{BOLD} Yes, use it {RESET}"), Button::Yes)
+                .text("  ")
+                .button(&format!("{TRACK_BG}{WHITE}{BOLD} No, keep it {RESET}"), Button::No)
+                .text(&format!("   {DIM}{hint}{RESET}")),
+        );
     }
     if let Some(e) = &s.reset.error {
-        block(format!("  {RED}couldn't open /limit-reset:{RESET} {DIM}{e}{RESET}"));
+        block(format!("  {RED}couldn't open /limit-reset:{RESET} {DIM}{e}{RESET}").into());
     }
     if let Some(e) = &s.claude_err {
-        block(format!("  {RED}refresh failed:{RESET} {DIM}{e}{RESET}"));
+        block(format!("  {RED}refresh failed:{RESET} {DIM}{e}{RESET}").into());
     }
 
     for offer in &s.offers {
-        out.push(format!("  {YELLOW}{BOLD}★ {}{RESET}", offer.title));
+        out.push(format!("  {YELLOW}{BOLD}★ {}{RESET}", offer.title).into());
         let text = wrap(&offer.text, cols.saturating_sub(6).clamp(20, 100));
-        out.extend(text.iter().map(|l| format!("    {DIM}{l}{RESET}")));
+        out.extend(text.iter().map(|l| format!("    {DIM}{l}{RESET}").into()));
     }
     if !s.offers.is_empty() {
-        out.push(String::new());
+        out.push(Line::default());
     }
 
     for limit in &s.limits {
-        if out.last().is_some_and(|l| !l.is_empty()) {
-            out.push(String::new());
+        if out.last().is_some_and(|l| !l.text.is_empty()) {
+            out.push(Line::default());
         }
-        out.push(limit_line(limit, now.timestamp(), width, show_date));
+        out.push(limit_line(limit, now.timestamp(), width, show_date).into());
     }
 
     if let Some(c) = &s.credits {
-        out.extend([String::new(), credits_line(c, s, now, width)]);
+        out.extend([Line::default(), credits_line(c, s, now, width).into()]);
     } else if let Some(e) = &s.credits_err {
         let e: String = e.chars().take(60).collect();
         let retry = hour_minute(s.schedule.api_wait().0, zone);
         let line = format!("  {:<16} {DIM}unavailable ({e}) · retry {retry}{RESET}", "Credits");
-        out.extend([String::new(), line]);
+        out.extend([Line::default(), line.into()]);
     }
 
     for section in &s.sections {
-        out.push(String::new());
-        out.push(format!("  {BLUE}{}{RESET}  {DIM}{}{RESET}", section.title, section.detail));
-        out.extend(section.reasons.iter().map(|(pct, text)| format!("    {pct:>3}%  {text}")));
+        out.push(Line::default());
+        out.push(format!("  {BLUE}{}{RESET}  {DIM}{}{RESET}", section.title, section.detail).into());
+        out.extend(section.reasons.iter().map(|(pct, text)| format!("    {pct:>3}%  {text}").into()));
     }
     out
 }

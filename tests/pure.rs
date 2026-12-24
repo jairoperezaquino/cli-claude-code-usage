@@ -268,21 +268,24 @@ impl Ui {
     fn new(cols: usize) -> Ui {
         Ui { state: State::default(), screen: Screen::default(), cols }
     }
-    fn send(&mut self, bytes: &str) -> Action {
+    fn draw(&mut self) {
         let lines = render::render(&self.state, &noon(), self.cols);
         self.screen.update(lines, self.cols, 40);
-        let asking = self.state.reset.asked_by.is_some();
-        let input = Input::parse(bytes.as_bytes(), |r, c| {
-            let (line, col) = self.screen.locate(r, c)?;
-            render::button_at(line, col, asking)
-        });
+    }
+    fn send(&mut self, bytes: &str) -> Action {
+        self.draw();
+        self.send_before_redraw(bytes)
+    }
+    /// Input that arrives together with whatever changed the state since the last `draw`.
+    fn send_before_redraw(&mut self, bytes: &str) -> Action {
+        let input = Input::parse(bytes.as_bytes(), |row, col| self.screen.button_at(row, col));
         self.state.on_input(&input)
     }
     /// Where a text is on screen, as (row, first column).
     fn find(&mut self, text: &str) -> (usize, usize) {
         let lines = render::render(&self.state, &noon(), self.cols);
         let mut row = 1;
-        for line in lines.iter().map(|l| plain(l)) {
+        for line in lines.iter().map(|l| plain(&l.text)) {
             if let Some(i) = line.find(text) {
                 let col = line[..i].chars().count();
                 return (row + col / self.cols, col % self.cols + 1);
@@ -515,8 +518,11 @@ fn failures_keep_the_last_good_data() {
         vec![Event::Api(Err("HTTP 500".into())), Event::Claude(Err("offline".into()))],
     );
     assert_eq!((s.limits.len(), s.sections.len(), s.credits.is_some()), (3, 2, true));
-    let screen =
-        render::render(&s, &later(&now, 700), 160).iter().map(|l| plain(l)).collect::<Vec<_>>().join("\n");
+    let screen = render::render(&s, &later(&now, 700), 160)
+        .iter()
+        .map(|l| plain(&l.text))
+        .collect::<Vec<_>>()
+        .join("\n");
     assert!(
         screen.contains("refresh failed: offline")
             && screen.contains("stale (HTTP 500)")
@@ -639,6 +645,21 @@ fn only_changed_lines_are_written() {
     let tick = draw(&later(&noon(), 1), 40);
     assert_eq!(tick.matches(";1H").count(), 3, "the three countdowns: {tick:?}");
     assert!(draw(&later(&noon(), 1), 10).starts_with("\x1b[2J"), "a new size repaints");
+}
+
+#[test]
+fn a_question_not_drawn_yet_cannot_be_answered() {
+    let mut ui = Ui::new(160);
+    ui.state.apply(Event::Claude(Ok(USAGE.into())), &noon()); // something to click on in its place
+    ui.state.reset.ask(Asker::Agent);
+    let (row, col) = ui.find(" Yes, use it ");
+    ui.send("n");
+    ui.draw();
+    // the signal from `ask-reset` and a click meant for something else, in one pass of the main loop
+    ui.state.reset.ask(Asker::Agent);
+    assert_eq!(ui.send_before_redraw(&format!("\x1b[<0;{col};{row}M")), Action::None);
+    assert!(ui.state.reset.asked_by.is_some(), "still waiting for an answer");
+    assert_eq!(ui.click((row, col)), Action::OpenReset);
 }
 
 #[test]
