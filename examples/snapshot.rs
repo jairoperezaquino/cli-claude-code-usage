@@ -28,7 +28,9 @@ fn main() {
             state.claude_err = text(&s["err"]);
             state.reset_err = text(&s["reset_err"]);
             state.reset_asking = s["asking"] == true;
-            state.busy = s["busy"] == true;
+            if s["busy"] == true {
+                state.schedule.next_job(None, times[0]).expect("due at the start");
+            }
             let cols = s["cols"].as_u64().unwrap() as usize;
             // several times in a row, so partial redraws are compared too
             let mut screen = Screen::default();

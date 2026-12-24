@@ -6,8 +6,9 @@ use std::time::{Duration, Instant};
 use cmux_usage::binary::Binary;
 use cmux_usage::input::{self, Input};
 use cmux_usage::parse::{self, Credits, Offer, Usage};
+use cmux_usage::schedule::Job;
 use cmux_usage::screen::Screen;
-use cmux_usage::state::{Action, Event, Job, State};
+use cmux_usage::state::{Action, Event, State};
 use cmux_usage::{clock, render, wrap::wrap};
 use jiff::{SignedDuration, Timestamp, ZonedDateTime};
 
@@ -299,7 +300,6 @@ fn click_positions() {
     // 60 columns wraps the header, which moves the question down a row
     for cols in [60, 80, 160] {
         let mut ui = Ui::new(cols);
-        ui.state.busy = false;
         let (row, col) = ui.find(" ⟲ Use a reset ");
         for miss in [(row, col - 1), (row, col + 15), (row + 1, col), (row - 1, col)] {
             ui.click(miss);
@@ -400,6 +400,9 @@ fn reset_question_flow() {
 
 // ---- refresh schedule ----
 
+fn next_job(s: &mut State, now: &ZonedDateTime) -> Option<Job> {
+    s.schedule.next_job(s.limits_at, now.timestamp())
+}
 fn done(s: &mut State, now: &ZonedDateTime, events: Vec<Event>) {
     events.into_iter().chain([Event::JobDone]).for_each(|e| s.apply(e, now));
 }
@@ -410,8 +413,8 @@ fn an_hour_of_refreshes() {
     let (mut api_calls, mut claude_calls) = (0, 0);
     for sec in 0..3600 {
         let now = later(&start, sec);
-        if let Some(job) = s.next_job(now.timestamp()) {
-            assert!(s.next_job(now.timestamp()).is_none(), "one at a time");
+        if let Some(job) = next_job(&mut s, &now) {
+            assert!(next_job(&mut s, &now).is_none(), "one at a time");
             let mut events = vec![];
             if job.api {
                 api_calls += 1;
@@ -433,7 +436,7 @@ fn api_failures_back_off_and_claude_takes_over() {
     let (mut api_at, mut claude_at) = (vec![], vec![]);
     for sec in 0..4 * 3600 {
         let now = later(&start, sec);
-        if let Some(job) = s.next_job(now.timestamp()) {
+        if let Some(job) = next_job(&mut s, &now) {
             let mut events = vec![];
             if job.api {
                 api_at.push(sec);
@@ -449,7 +452,7 @@ fn api_failures_back_off_and_claude_takes_over() {
     assert_eq!(api_at, [0, 600, 1800, 4200, 7800, 11400]); // 10, 20, 40, then every 60 min
     assert!(claude_at.windows(2).all(|w| (600..=601).contains(&(w[1] - w[0]))), "{claude_at:?}");
     s.apply(Event::Api(Ok(api())), &later(&start, 20000));
-    assert_eq!((s.api_backoff, s.credits_err.clone()), (600, None));
+    assert_eq!((s.schedule.api_wait().1, s.credits_err.clone()), (600, None));
 }
 
 #[test]
@@ -458,7 +461,7 @@ fn useless_answers_do_not_cause_a_busy_loop() {
         let (mut s, mut calls) = (State::default(), 0);
         for sec in 0..3600 {
             let now = later(&noon(), sec);
-            if let Some(Job { claude, .. }) = s.next_job(now.timestamp()) {
+            if let Some(Job { claude, .. }) = next_job(&mut s, &now) {
                 calls += claude as i32;
                 done(&mut s, &now, vec![Event::Api(Err("x".into())), Event::Claude(answer.clone())]);
             }
@@ -490,14 +493,14 @@ fn failures_keep_the_last_good_data() {
 fn refresh_key_is_ignored_while_busy() {
     let mut ui = Ui::new(160);
     let now = noon();
-    ui.state.next_job(now.timestamp());
+    next_job(&mut ui.state, &now);
     ui.send("r"); // busy
     done(&mut ui.state, &now, vec![Event::Api(Ok(api())), Event::Claude(Ok(USAGE.into()))]);
-    assert_eq!(ui.state.next_job(now.timestamp()), None);
+    assert_eq!(next_job(&mut ui.state, &now), None);
     let spot = ui.find(" ↻ Refresh now ");
     for press in ["r".to_string(), "R".to_string(), format!("\x1b[<0;{};{}M", spot.1, spot.0)] {
         ui.send(&press);
-        assert_eq!(ui.state.next_job(now.timestamp()), Some(Job { api: false, claude: true }));
+        assert_eq!(next_job(&mut ui.state, &now), Some(Job { api: false, claude: true }));
         done(&mut ui.state, &now, vec![Event::Claude(Ok(USAGE.into()))]);
     }
 }
@@ -546,12 +549,12 @@ fn data_from_the_future_is_replaced() {
 fn credits_file_round_trip() {
     let mut s = State::default();
     s.load_credits(CREDITS, &noon()).unwrap();
-    assert_eq!((s.credits_err.as_deref(), s.api_backoff), (Some("HTTP 401"), 3600));
+    assert_eq!((s.credits_err.as_deref(), s.schedule.api_wait().1), (Some("HTTP 401"), 3600));
     assert_eq!(s.credits.as_ref().unwrap().used, 1234.56);
     let (mut again, saved) = (State::default(), s.saved_credits(&noon()));
     assert!(saved.contains("2026-12-23T21:25:15.562942"), "{saved}");
     again.load_credits(&saved, &noon()).unwrap();
-    assert_eq!((again.credits_at, again.api_next), (s.credits_at, s.api_next));
+    assert_eq!((again.credits_at, again.schedule.api_wait()), (s.credits_at, s.schedule.api_wait()));
     for bad in [
         "",
         "{}",
@@ -560,7 +563,7 @@ fn credits_file_round_trip() {
     ] {
         let mut s = State::default();
         assert_eq!(s.load_credits(bad, &noon()), None);
-        assert_eq!((s.credits, s.api_next), (None, Timestamp::UNIX_EPOCH));
+        assert_eq!((s.credits, s.schedule.api_wait().0), (None, Timestamp::UNIX_EPOCH));
     }
 }
 

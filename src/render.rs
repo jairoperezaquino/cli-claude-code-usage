@@ -5,7 +5,8 @@ use jiff::{Timestamp, ZonedDateTime, tz::TimeZone};
 use crate::clock::{self, MONTHS};
 use crate::input::Button;
 use crate::parse::{Credits, Limit};
-use crate::state::{REFRESH, State};
+use crate::schedule::REFRESH;
+use crate::state::State;
 use crate::wrap::wrap;
 
 const DIM: &str = "\x1b[2m";
@@ -194,7 +195,7 @@ pub fn render(s: &State, now: &ZonedDateTime, cols: usize) -> Vec<String> {
         }
         None => "loading…".to_string(),
     };
-    let refresh = if s.busy {
+    let refresh = if s.schedule.busy() {
         format!("{TRACK_BG}{DIM}{REFRESHING}{RESET}")
     } else {
         format!("{TRACK_BG}{WHITE}{BOLD}{REFRESH_NOW}{RESET}")
@@ -244,7 +245,7 @@ pub fn render(s: &State, now: &ZonedDateTime, cols: usize) -> Vec<String> {
         out.extend([String::new(), credits_line(c, s, now, width)]);
     } else if let Some(e) = &s.credits_err {
         let e: String = e.chars().take(60).collect();
-        let retry = hour_minute(s.api_next, zone);
+        let retry = hour_minute(s.schedule.api_wait().0, zone);
         let line = format!("  {:<16} {DIM}unavailable ({e}) · retry {retry}{RESET}", "Credits");
         out.extend([String::new(), line]);
     }

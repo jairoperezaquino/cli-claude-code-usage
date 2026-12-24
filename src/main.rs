@@ -57,7 +57,7 @@ impl App {
     }
 
     fn start_due_fetches(&mut self, now: &ZonedDateTime) {
-        let Some(job) = self.state.next_job(now.timestamp()) else {
+        let Some(job) = self.state.schedule.next_job(self.state.limits_at, now.timestamp()) else {
             return;
         };
         let zone = now.time_zone().clone();
