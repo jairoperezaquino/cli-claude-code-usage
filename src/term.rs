@@ -5,6 +5,8 @@ use std::os::fd::RawFd;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 
+use crate::input;
+
 const ENTER: &str = "\x1b]2;Usage\x07\x1b[?25l\x1b[2J\x1b[?1000h\x1b[?1006h";
 const LEAVE: &str = "\x1b[?1006l\x1b[?1000l\x1b[?25h";
 
@@ -148,6 +150,10 @@ pub fn listen() -> io::Result<RawFd> {
     Ok(fds[0])
 }
 
+/// How long to wait for the rest of a mouse report. Only the Esc key pays it, as it looks like the
+/// start of one.
+const REST_OF_CLICK_MS: i32 = 50;
+
 #[derive(Default)]
 pub struct Woken {
     /// Bytes typed or clicked; None when nothing arrived.
@@ -159,7 +165,8 @@ pub struct Woken {
 /// Sleeps until there is input, a signal, finished work or `millis` have passed.
 pub fn wait(pipe: RawFd, millis: i32) -> Woken {
     let mut woken = Woken::default();
-    let mut fds = [0, pipe].map(|fd| libc::pollfd { fd, events: libc::POLLIN, revents: 0 });
+    let watch = |fd| libc::pollfd { fd, events: libc::POLLIN, revents: 0 };
+    let mut fds = [0, pipe].map(watch);
     let mut buf = [0u8; 1024];
     // SAFETY: `fds` and `buf` are valid for the lengths given.
     unsafe {
@@ -169,6 +176,16 @@ pub fn wait(pipe: RawFd, millis: i32) -> Woken {
                 n if n > 0 => woken.input = Some(buf[..n as usize].to_vec()),
                 0 => woken.hung_up = true,
                 _ => woken.hung_up = io::Error::last_os_error().kind() != io::ErrorKind::Interrupted,
+            }
+            while let Some(input) = woken.input.as_mut().filter(|i| input::cut_short(i)) {
+                if libc::poll(&mut watch(0), 1, REST_OF_CLICK_MS) <= 0 {
+                    break;
+                }
+                let n = libc::read(0, buf.as_mut_ptr().cast(), buf.len());
+                if n <= 0 {
+                    break; // a closed terminal shows again on the next call
+                }
+                input.extend_from_slice(&buf[..n as usize]);
             }
         }
         if fds[1].revents != 0 {

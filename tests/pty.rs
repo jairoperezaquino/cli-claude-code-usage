@@ -286,6 +286,30 @@ fn only_yes_opens_the_reset_tab() {
 }
 
 #[test]
+fn a_click_split_across_two_reads_still_counts() {
+    let mut app = App::start("split", |_| {});
+    app.ready();
+    let button = "\x1b[<0;36;2M";
+    for cut in [1, 2, 6, 9] {
+        // the pause must split the read but stay within the app's patience, so allow for a busy machine
+        let opened = (0..5).any(|_| {
+            app.send(&button[..cut]);
+            std::thread::sleep(Duration::from_millis(15));
+            app.send(&button[cut..]);
+            let start = Instant::now();
+            while start.elapsed() < Duration::from_secs(1) && !app.seen.contains("Are you sure") {
+                app.read();
+            }
+            app.seen.contains("Are you sure")
+        });
+        assert!(opened, "lost when split after {cut} bytes");
+        app.wait_for("Are you sure");
+        app.send("\x1b"); // Esc on its own is still a no
+        app.wait_for("\x1b[J");
+    }
+}
+
+#[test]
 fn replaced_binary_is_started() {
     let mut app = App::start("reload", |_| {});
     app.ready();

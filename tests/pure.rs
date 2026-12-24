@@ -1,6 +1,6 @@
 //! Everything that needs neither a terminal nor the network.
 
-use cmux_usage::input::Input;
+use cmux_usage::input::{self, Input};
 use cmux_usage::parse::{self, Credits, Offer, Usage};
 use cmux_usage::screen::Screen;
 use cmux_usage::state::{Action, Event, Job, State};
@@ -327,6 +327,19 @@ fn other_mouse_events_are_ignored() {
     ] {
         ui.send(&event);
         assert!(!ui.state.reset_asking, "{event:?}");
+    }
+}
+
+#[test]
+fn clicks_cut_short_by_a_read() {
+    let click = "\x1b[<0;36;2M";
+    for end in 1..click.len() {
+        assert!(input::cut_short(&click.as_bytes()[..end]), "{:?}", &click[..end]);
+        assert!(input::cut_short(format!("{click}{}", &click[..end]).as_bytes()));
+    }
+    let endless = format!("\x1b[<{}", "1".repeat(50));
+    for whole in ["", "y", "\x1b[A", "\x1b[<x", "\x1by", "[<0;36;2", click, endless.as_str()] {
+        assert!(!input::cut_short(whole.as_bytes()), "{whole:?}");
     }
 }
 
