@@ -234,7 +234,13 @@ fn token_stays_out_of_arguments_files_and_screen() {
     assert!(
         !fs::read_to_string(app.dir.join(".cache/cmux-usage/credits.json")).unwrap().contains(FAKE_TOKEN)
     );
-    assert!(app.all.contains("Last 7d") && !app.all.contains(FAKE_TOKEN));
+    // the button is in the header, so the rest of that screen can still be on its way
+    let start = Instant::now();
+    while !app.all.contains("Last 7d") {
+        assert!(start.elapsed() < Duration::from_secs(30), "lists never drawn: {:?}", app.all);
+        app.read();
+    }
+    assert!(!app.all.contains(FAKE_TOKEN), "token on screen");
 }
 
 #[test]
