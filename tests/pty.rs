@@ -272,9 +272,13 @@ fn failures_are_shown_and_do_not_stop_it() {
         script(dir, "curl", "cat >/dev/null; printf '{}\\n429'");
         fs::write(dir.join(".claude.json"), "{\"cachedGrowth").unwrap();
     });
-    app.wait_for("unavailable (HTTP 429)");
     app.wait_for("refresh failed:");
     app.wait_for("claude is broken");
+    // drawn before those two, or in one redraw with them, in which case the order differs
+    for text in ["unavailable (HTTP 429)", "Refresh now"] {
+        app.seen = app.all.clone();
+        app.wait_for(text);
+    }
     app.send("r");
     app.wait_for("Refreshing");
 }
