@@ -12,6 +12,8 @@ use crate::state::State;
 use crate::style::*;
 use crate::wrap::wrap;
 
+const VERSION: &str = concat!("cmux-usage ", env!("CARGO_PKG_VERSION"));
+
 /// A solid bar painted with background colour. `mark`, the fraction of the window elapsed, is a
 /// thin white line inside its cell, like the time marker in Claude Code's own panel.
 pub fn bar(pct: f64, width: usize, mark: Option<f64>) -> String {
@@ -221,5 +223,6 @@ pub fn render(s: &State, now: &ZonedDateTime, cols: usize) -> Vec<Line> {
         out.push(format!("  {}  {}", BLUE.paint(&section.title), DIM.paint(&section.detail)).into());
         out.extend(section.reasons.iter().map(|(pct, text)| format!("    {pct:>3}%  {text}").into()));
     }
+    out.extend([blank(), format!("  {}", DIM.paint(VERSION)).into()]);
     out
 }

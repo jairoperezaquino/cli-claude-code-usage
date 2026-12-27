@@ -29,7 +29,8 @@ cargo install --locked --path . --root ~/.local
 ~/.local/bin/cmux-usage
 ```
 
-To update, `git pull` and run `cargo install` again. A running dashboard restarts itself into the new version.
+To update, `git pull` and run `cargo install` again. A running dashboard restarts itself into the new version,
+and shows which one it is on its last line.
 
 ### Give it a workspace
 
@@ -96,6 +97,8 @@ tools/screenshot.py                                    # redraw docs/screenshot.
 | `tests/pure.rs` | everything that needs no terminal |
 | `tests/pty.rs` | the real program in a pseudo-terminal |
 | `tools/reference/usage.py` | the original, kept as the reference for layout and maths |
+
+Raise `version` in `Cargo.toml` with every change people will install: the dashboard shows it.
 
 Tests must never reach the live API or run `/limit-reset`, which can use up a real reset.
 

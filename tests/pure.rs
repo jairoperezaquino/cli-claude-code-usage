@@ -635,6 +635,14 @@ fn a_new_binary_is_started_once_it_has_settled() {
 // ---- drawing ----
 
 #[test]
+fn the_version_is_on_the_last_line() {
+    for state in [State::default(), State { claude_err: Some("x".into()), ..State::default() }] {
+        let lines = render::render(&state, &noon(), 160);
+        assert_eq!(plain(&lines.last().unwrap().text), concat!("  cmux-usage ", env!("CARGO_PKG_VERSION")));
+    }
+}
+
+#[test]
 fn a_session_that_has_not_started_is_shown() {
     let api = r#"{"limits":[{"kind":"session","percent":0,"resets_at":null},
         {"kind":"weekly_all","percent":7,"resets_at":null}]}"#;
