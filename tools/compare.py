@@ -3,7 +3,7 @@
 resulting screens cell by cell (character, colours, bold, dim).
 
 usage: tools/compare.py [--show], after `cargo build --release --examples`"""
-import contextlib, importlib.util, io, json, os, random, subprocess, sys, tempfile, time
+import contextlib, importlib.util, io, json, os, random, re, subprocess, sys, tempfile, time
 from datetime import datetime as real_datetime
 from pathlib import Path
 
@@ -13,6 +13,7 @@ sys.dont_write_bytecode = True
 os.environ["TZ"] = "America/Sao_Paulo"
 time.tzset()
 ROOT = Path(__file__).resolve().parent.parent
+VERSION = re.search(r'^version = "(.+)"', (ROOT / "Cargo.toml").read_text(), re.M)[1]
 FIX, SNAPSHOT = ROOT / "tests/fixtures", ROOT / "target/release/examples/snapshot"
 spec = importlib.util.spec_from_file_location("usage", ROOT / "tools/reference/usage.py")
 usage = importlib.util.module_from_spec(spec)
@@ -38,8 +39,12 @@ def python_frame(s):
                        fetched_at=s["fetched_at"] and real_datetime.fromtimestamp(s["fetched_at"] / 1e6))
     tmp.unlink()
     with contextlib.redirect_stdout(io.StringIO()) as out: usage.render()
-    # the other intended difference: Yes opens the usage page, not a tab with /limit-reset
-    return out.getvalue().replace("couldn't open /limit-reset:", "couldn't open the usage page:")
+    # two more intended differences: Yes opens the usage page, not a tab with /limit-reset, and
+    # the last line is the version
+    frame = out.getvalue().replace("couldn't open /limit-reset:", "couldn't open the usage page:")
+    end = "\033[K\n\033[J"
+    assert frame.endswith(end)
+    return frame.removesuffix(end) + f"\033[K\n\033[K\n  \033[2mcmux-usage {VERSION}\033[0m" + end
 
 
 def us(text): return int(real_datetime.fromisoformat(text + "-03:00").timestamp() * 1e6)

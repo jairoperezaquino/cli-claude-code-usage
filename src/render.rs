@@ -12,6 +12,8 @@ use crate::state::State;
 use crate::style::*;
 use crate::wrap::wrap;
 
+const VERSION: &str = concat!("cmux-usage ", env!("CARGO_PKG_VERSION"));
+
 /// A solid bar painted with background colour. `mark`, the fraction of the window elapsed, is a
 /// thin white line inside its cell, like the time marker in Claude Code's own panel.
 pub fn bar(pct: f64, width: usize, mark: Option<f64>) -> String {
@@ -95,6 +97,11 @@ fn hour_minute(at: Timestamp, zone: &TimeZone) -> String {
 }
 
 fn limit_line(l: &Limit, now: Timestamp, width: usize, show_date: bool) -> String {
+    if l.resets.is_empty() {
+        let what = if l.name == "session" { "starts with your next message" } else { "not started" };
+        // the spaces stand in for the pace
+        return bar_line(&label(&l.name), 0.0, None, width) + &" ".repeat(18) + &DIM.paint(what);
+    }
     let frac = clock::elapsed(&l.name, l.at, now);
     let tail = match l.at {
         None => DIM.paint(&format!("resets {}", l.resets)),
@@ -216,5 +223,6 @@ pub fn render(s: &State, now: &ZonedDateTime, cols: usize) -> Vec<Line> {
         out.push(format!("  {}  {}", BLUE.paint(&section.title), DIM.paint(&section.detail)).into());
         out.extend(section.reasons.iter().map(|(pct, text)| format!("    {pct:>3}%  {text}").into()));
     }
+    out.extend([blank(), format!("  {}", DIM.paint(VERSION)).into()]);
     out
 }

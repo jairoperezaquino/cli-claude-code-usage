@@ -635,6 +635,32 @@ fn a_new_binary_is_started_once_it_has_settled() {
 // ---- drawing ----
 
 #[test]
+fn the_version_is_on_the_last_line() {
+    for state in [State::default(), State { claude_err: Some("x".into()), ..State::default() }] {
+        let lines = render::render(&state, &noon(), 160);
+        assert_eq!(plain(&lines.last().unwrap().text), concat!("  cmux-usage ", env!("CARGO_PKG_VERSION")));
+    }
+}
+
+#[test]
+fn a_session_that_has_not_started_is_shown() {
+    let api = r#"{"limits":[{"kind":"session","percent":0,"resets_at":null},
+        {"kind":"weekly_all","percent":7,"resets_at":null}]}"#;
+    let usage = parse::usage_json(api, noon().time_zone()).unwrap();
+    assert_eq!(usage.limits.len(), 1, "something used but no reset date is not a limit we understand");
+    assert_eq!(usage.limits, parse::limits_text("Current session: 0% used", &noon()));
+    let old = r#"{"five_hour":{"utilization":0,"resets_at":null},"seven_day":null}"#;
+    assert_eq!(parse::usage_json(old, noon().time_zone()).unwrap().limits, usage.limits);
+
+    let mut ui = Ui::new(160);
+    ui.state.apply(Event::Claude(Ok(USAGE.into())), &noon());
+    let (_, col) = ui.find("resets in");
+    ui.state.apply(Event::Api(Ok(usage)), &later(&noon(), 1));
+    ui.find("Session  ");
+    assert_eq!(ui.find("starts with your next message").1, col, "in line with the other rows");
+}
+
+#[test]
 fn only_changed_lines_are_written() {
     let mut s = State::default();
     done(&mut s, &noon(), vec![Event::Api(Ok(api())), Event::Claude(Ok(USAGE.into()))]);
