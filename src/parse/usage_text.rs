@@ -14,6 +14,9 @@ pub fn limit_line(line: &str, now: &ZonedDateTime) -> Option<Limit> {
         let numeric = !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit());
         numeric.then_some((&body[..i], digits, rest))
     })?;
+    if rest.is_empty() && pct == "0" {
+        return Some(Limit::not_started(clean(name)));
+    }
     let rest = rest.strip_prefix(" · ")?;
     let resets = match rest.split_once(" · resets ") {
         Some((middle, after)) if !middle.is_empty() => after,

@@ -95,6 +95,11 @@ fn hour_minute(at: Timestamp, zone: &TimeZone) -> String {
 }
 
 fn limit_line(l: &Limit, now: Timestamp, width: usize, show_date: bool) -> String {
+    if l.resets.is_empty() {
+        let what = if l.name == "session" { "starts with your next message" } else { "not started" };
+        // the spaces stand in for the pace
+        return bar_line(&label(&l.name), 0.0, None, width) + &" ".repeat(18) + &DIM.paint(what);
+    }
     let frac = clock::elapsed(&l.name, l.at, now);
     let tail = match l.at {
         None => DIM.paint(&format!("resets {}", l.resets)),

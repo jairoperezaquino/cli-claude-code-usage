@@ -16,9 +16,17 @@ pub struct Limit {
     /// "session", "week (all models)", "week (Fable)"
     pub name: String,
     pub pct: i64,
-    /// "Dec 25 at 6am"
+    /// "Dec 25 at 6am", or empty when the window hasn't started
     pub resets: String,
     pub at: Option<Timestamp>,
+}
+
+impl Limit {
+    /// The 5 hours of a session start with the first message. Until then nothing is used and
+    /// there is no reset date.
+    fn not_started(name: String) -> Limit {
+        Limit { name, pct: 0, resets: String::new(), at: None }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]

@@ -7,8 +7,12 @@ use super::{Credits, Limit, Usage, clean};
 use crate::clock;
 
 fn json_limit(name: String, pct: &Value, resets_at: &Value, zone: &TimeZone) -> Option<Limit> {
+    let pct = pct.as_f64()?;
+    if resets_at.is_null() && pct == 0.0 {
+        return Some(Limit::not_started(name));
+    }
     let at = clock::to_minute(resets_at.as_str()?.parse().ok()?);
-    let pct = pct.as_f64()?.round() as i64;
+    let pct = pct.round() as i64;
     Some(Limit { name, pct, resets: clock::reset_text(at, zone), at: Some(at) })
 }
 
